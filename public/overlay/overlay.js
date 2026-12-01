@@ -65,6 +65,12 @@ const obsUrlParams = new URLSearchParams(location.search);
 const ENABLED_MODULES = obsUrlParams.has('modules')
   ? new Set((obsUrlParams.get('modules') || '').split(',').map((m) => m.trim()).filter(Boolean))
   : null;
+// Zones de messages affichées par CE lien : /overlay/?boards=id1,id2 — sans le paramètre, toutes
+// les zones (anciens liens, et nouvelles zones créées après coup) ; présent mais vide : aucune.
+// Permet des messages différents selon l'overlay/la scène OBS.
+const ENABLED_BOARDS = obsUrlParams.has('boards')
+  ? new Set((obsUrlParams.get('boards') || '').split(',').map((b) => b.trim()).filter(Boolean))
+  : null;
 function moduleEnabled(name) {
   return !ENABLED_MODULES || ENABLED_MODULES.has(name);
 }
@@ -1402,7 +1408,7 @@ function applyOneBoard(board) {
 }
 
 function applyMessageBoards() {
-  const boards = settings.messageBoards || [];
+  const boards = (settings.messageBoards || []).filter((b) => !ENABLED_BOARDS || ENABLED_BOARDS.has(b.id));
   const seenIds = new Set(boards.map((b) => b.id));
   for (const id of [...messageBoardEls.keys()]) {
     if (!seenIds.has(id)) removeBoardEls(id);

@@ -864,10 +864,29 @@ const OBS_MODULES = [
   { id: 'messages', label: '📰 Messages personnalisés' },
 ];
 
+// Mis à jour par renderMessageBoards (chargement des réglages + chaque modif de zone) pour que le
+// générateur liste toujours les zones existantes. Les coches déjà faites sont conservées.
+let refreshObsBoardChecks = () => {};
+
 function initObsLinkGenerator() {
   const checksEl = document.getElementById('obslinks-checks');
   const urlEl = document.getElementById('obslinks-generated-url');
+  const boardsWrapEl = document.getElementById('obslinks-boards');
+  const boardsChecksEl = document.getElementById('obslinks-boards-checks');
   if (!checksEl || !urlEl) return;
+
+  refreshObsBoardChecks = (boards) => {
+    if (!boardsChecksEl) return;
+    const previous = new Map([...boardsChecksEl.querySelectorAll('.obslinks-board-check')].map((c) => [c.value, c.checked]));
+    boardsChecksEl.innerHTML = boards.length
+      ? boards.map((b) => `
+        <label class="obslinks-check-item">
+          <input type="checkbox" class="obslinks-board-check" value="${escapeHtmlPanel(b.id)}" ${previous.get(b.id) ?? true ? 'checked' : ''} />
+          ${escapeHtmlPanel(b.label)}${b.enabled ? '' : ' <span class="hint">(désactivée)</span>'}
+        </label>`).join('')
+      : '<p class="hint">Aucune zone de messages pour le moment.</p>';
+    updateUrl();
+  };
 
   checksEl.innerHTML = OBS_MODULES.map(({ id, label }) => `
     <label class="obslinks-check-item">
@@ -880,10 +899,20 @@ function initObsLinkGenerator() {
     const checked = [...checksEl.querySelectorAll('.obslinks-module-check:checked')].map((c) => c.value);
     // Le paramètre "modules" est toujours présent : vide (?modules=) signifie "aucun module actif",
     // absent voudrait dire "tout activé" (compatibilité avec les anciens liens sans ce paramètre).
-    urlEl.textContent = `${location.origin}/overlay/?modules=${checked.join(',')}`;
+    let url = `${location.origin}/overlay/?modules=${checked.join(',')}`;
+    const messagesOn = checked.includes('messages');
+    if (boardsWrapEl) boardsWrapEl.hidden = !messagesOn;
+    // "boards" seulement si une partie des zones est décochée : tout coché = pas de filtre, donc
+    // les zones créées plus tard apparaîtront aussi sur ce lien.
+    const boardChecks = boardsChecksEl ? [...boardsChecksEl.querySelectorAll('.obslinks-board-check')] : [];
+    if (messagesOn && boardChecks.some((c) => !c.checked)) {
+      url += `&boards=${boardChecks.filter((c) => c.checked).map((c) => c.value).join(',')}`;
+    }
+    urlEl.textContent = url;
   }
 
   checksEl.addEventListener('change', updateUrl);
+  boardsChecksEl?.addEventListener('change', updateUrl);
 
   document.getElementById('obslinks-select-all')?.addEventListener('click', () => {
     checksEl.querySelectorAll('.obslinks-module-check').forEach((c) => { c.checked = true; });
@@ -2191,6 +2220,7 @@ function boardCardHtml(b) {
 }
 
 function renderMessageBoards(boards) {
+  refreshObsBoardChecks(boards);
   const listEl = document.getElementById('msg-boards-list');
   if (!listEl) return;
   if (!boards.length) {

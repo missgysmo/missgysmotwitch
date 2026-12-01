@@ -624,6 +624,11 @@
         <legend>Générateur de lien OBS</legend>
         <p class="hint">Coche les modules à combiner pour une scène (ex: juste le tchat sur une scène, avatars + mascotte sur une autre), puis copie le lien généré dans une source navigateur OBS. Aucune coche = rien n'est affiché.</p>
         <div class="obslinks-checks" id="obslinks-checks"></div>
+        <div id="obslinks-boards" hidden>
+          <h3>📰 Zones de messages affichées sur ce lien</h3>
+          <p class="hint">Pour avoir des messages différents selon l'overlay : crée une zone par scène (ex : "Pause", "Début de stream") dans l'onglet des messages, puis coche ici seulement celle(s) que ce lien doit afficher. Tout coché = toutes les zones, y compris celles créées plus tard.</p>
+          <div class="obslinks-checks" id="obslinks-boards-checks"></div>
+        </div>
         <div class="obslinks-actions">
           <button type="button" id="obslinks-select-all">Tout cocher</button>
           <button type="button" id="obslinks-select-none">Tout décocher</button>
