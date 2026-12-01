@@ -14,6 +14,9 @@ const MESSAGE_FONTS = ['system-ui', 'Bangers', 'Permanent Marker', 'Pacifico', '
 const BOARD_STYLES = ['ticker', 'panel'];
 const BOARD_DISPLAY_MODES = ['always', 'interval'];
 const BOARD_ROTATION_MODES = ['sequential', 'random'];
+// Effet du texte en style panneau : 'fade' = apparaît/disparaît en fondu (comportement historique),
+// 'typewriter' = s'écrit lettre par lettre puis disparaît en fondu.
+const BOARD_TEXT_EFFECTS = ['fade', 'typewriter'];
 const clamp = (v, min, max, d) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
 
 const ITEM_DEFAULTS = {
@@ -42,6 +45,7 @@ function sanitizeBoardFields(input, fallback) {
     style: BOARD_STYLES.includes(input?.style) ? input.style : fallback.style,
     displayMode: BOARD_DISPLAY_MODES.includes(input?.displayMode) ? input.displayMode : fallback.displayMode,
     rotationMode: BOARD_ROTATION_MODES.includes(input?.rotationMode) ? input.rotationMode : fallback.rotationMode,
+    textEffect: BOARD_TEXT_EFFECTS.includes(input?.textEffect) ? input.textEffect : (fallback.textEffect || 'fade'),
     intervalSeconds: clamp(input?.intervalSeconds, 10, 7200, fallback.intervalSeconds),
     showDurationSeconds: clamp(input?.showDurationSeconds, 3, 600, fallback.showDurationSeconds),
     speedSeconds: clamp(input?.speedSeconds, 3, 300, fallback.speedSeconds),
@@ -91,6 +95,7 @@ function createMessagesRouter({ store, requireAdmin, broadcast, mediaDir }) {
       style: 'ticker',
       displayMode: 'always',
       rotationMode: 'sequential',
+      textEffect: 'fade',
       intervalSeconds: 300,
       showDurationSeconds: 15,
       speedSeconds: 20,

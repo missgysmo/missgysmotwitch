@@ -197,6 +197,12 @@ body.module-messages-off .messages-panel { display: none !important; }
 }
 
 .messages-panel.visible .messages-panel-inner { opacity: 1; }
+/* Effet "lettre par lettre" : apparition rapide du cadre, lettres révélées une à une par overlay.js,
+   puis disparition en fondu plus lente (1s, cf. TYPEWRITER_FADE_OUT_MS). */
+.messages-panel.typewriter .messages-panel-inner { transition-duration: 1s; }
+.messages-panel.typewriter.visible .messages-panel-inner { transition-duration: .3s; }
+.messages-panel-text .tw-char { opacity: 0; transition: opacity .12s ease; }
+.messages-panel-text .tw-char.on { opacity: 1; }
 .messages-panel-img { height: 1.6em; width: auto; object-fit: contain; }
 .messages-panel-img[hidden] { display: none; }
 

@@ -2164,6 +2164,13 @@ function boardCardHtml(b) {
             <option value="random" ${b.rotationMode === 'random' ? 'selected' : ''}>Aléatoire</option>
           </select>
         </label>
+        <label>
+          Effet du texte (si panneau)
+          <select class="board-texteffect-select">
+            <option value="fade" ${(b.textEffect || 'fade') === 'fade' ? 'selected' : ''}>Fondu</option>
+            <option value="typewriter" ${b.textEffect === 'typewriter' ? 'selected' : ''}>Lettre par lettre, puis fondu</option>
+          </select>
+        </label>
         <label>Toutes les (s, si intermittent) <input type="number" class="board-interval-input" min="10" max="7200" value="${b.intervalSeconds}" /></label>
         <label>Durée d'affichage (s) <input type="number" class="board-duration-input" min="3" max="600" value="${b.showDurationSeconds}" /></label>
         <label>Vitesse de défilement (s, si bandeau) <input type="number" class="board-speed-input" min="3" max="300" value="${b.speedSeconds}" /></label>
@@ -2308,6 +2315,8 @@ document.getElementById('msg-boards-list')?.addEventListener('change', async (e)
       await patchBoard(boardId, { displayMode: e.target.value });
     } else if (e.target.classList.contains('board-rotationmode-select')) {
       await patchBoard(boardId, { rotationMode: e.target.value });
+    } else if (e.target.classList.contains('board-texteffect-select')) {
+      await patchBoard(boardId, { textEffect: e.target.value });
     } else if (e.target.classList.contains('board-interval-input')) {
       await patchBoard(boardId, { intervalSeconds: Number(e.target.value) });
     } else if (e.target.classList.contains('board-duration-input')) {

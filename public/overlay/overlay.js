@@ -1265,7 +1265,7 @@ function ensureBoardEls(boardId) {
 
   document.body.append(tickerEl, panelEl);
 
-  const state = { tickerEl, tickerTrackEl, panelEl, panelInnerEl, panelImgEl, panelTextEl, timer: null, rotationIndex: 0 };
+  const state = { tickerEl, tickerTrackEl, panelEl, panelInnerEl, panelImgEl, panelTextEl, timer: null, typeTimer: null, rotationIndex: 0 };
   messageBoardEls.set(boardId, state);
   return state;
 }
@@ -1274,16 +1274,46 @@ function removeBoardEls(boardId) {
   const state = messageBoardEls.get(boardId);
   if (!state) return;
   clearTimeout(state.timer);
+  clearInterval(state.typeTimer);
   state.tickerEl.remove();
   state.panelEl.remove();
   messageBoardEls.delete(boardId);
 }
 
-function showBoardPanelItem(state, item) {
+// Effet "lettre par lettre" : chaque caractère est posé d'avance, invisible, puis révélé un à un —
+// la taille du panneau est donc fixée dès le début (pas de cadre qui grandit pendant l'écriture).
+// Rythme adapté à la longueur : l'écriture prend au plus la moitié de la durée d'affichage.
+function typeBoardPanelText(state, text, showDurationSeconds) {
+  clearInterval(state.typeTimer);
+  const chars = Array.from(text); // Array.from : un emoji = un seul caractère
+  state.panelTextEl.innerHTML = '';
+  const spans = chars.map((c) => {
+    const span = document.createElement('span');
+    span.className = 'tw-char';
+    span.textContent = c;
+    state.panelTextEl.appendChild(span);
+    return span;
+  });
+  const stepMs = Math.max(15, Math.min(60, (showDurationSeconds * 1000 * 0.5) / Math.max(1, chars.length)));
+  let i = 0;
+  state.typeTimer = setInterval(() => {
+    if (i >= spans.length) { clearInterval(state.typeTimer); return; }
+    spans[i].classList.add('on');
+    i += 1;
+  }, stepMs);
+}
+
+function showBoardPanelItem(state, item, board) {
   state.panelEl.style.display = 'block';
   state.panelImgEl.hidden = !item.image;
   if (item.image) state.panelImgEl.src = `/message-media/${item.image}`;
-  state.panelTextEl.textContent = item.text;
+  const typewriter = board?.textEffect === 'typewriter';
+  state.panelEl.classList.toggle('typewriter', typewriter);
+  if (typewriter) typeBoardPanelText(state, item.text, board.showDurationSeconds);
+  else {
+    clearInterval(state.typeTimer);
+    state.panelTextEl.textContent = item.text;
+  }
   const rgb = hexToRgb(item.bgColor);
   state.panelInnerEl.style.background = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${item.bgOpacity / 100})`;
   state.panelInnerEl.style.color = item.textColor;
@@ -1308,9 +1338,13 @@ function tickerTrackHtml(board, items) {
   return html + html; // dupliqué pour un défilement continu sans trou visible
 }
 
+// Durée du fondu de sortie en mode "lettre par lettre" (doit correspondre au CSS .messages-panel.typewriter).
+const TYPEWRITER_FADE_OUT_MS = 1000;
+
 function applyOneBoard(board) {
   const state = ensureBoardEls(board.id);
   clearTimeout(state.timer);
+  clearInterval(state.typeTimer);
   state.timer = null;
 
   for (const el of [state.tickerEl, state.panelEl]) {
@@ -1336,8 +1370,16 @@ function applyOneBoard(board) {
       state.tickerEl.style.display = 'block';
     } else {
       const showNext = () => {
-        showBoardPanelItem(state, items[pickNextIndex(board, items, state)]);
-        state.timer = setTimeout(showNext, board.showDurationSeconds * 1000);
+        showBoardPanelItem(state, items[pickNextIndex(board, items, state)], board);
+        if (board.textEffect !== 'typewriter') {
+          state.timer = setTimeout(showNext, board.showDurationSeconds * 1000);
+          return;
+        }
+        // Lettre par lettre : fondu de sortie complet avant d'écrire le message suivant.
+        state.timer = setTimeout(() => {
+          state.panelEl.classList.remove('visible');
+          state.timer = setTimeout(showNext, TYPEWRITER_FADE_OUT_MS);
+        }, board.showDurationSeconds * 1000);
       };
       showNext();
     }
@@ -1347,7 +1389,7 @@ function applyOneBoard(board) {
         state.tickerTrackEl.innerHTML = tickerTrackHtml(board, items);
         state.tickerEl.style.display = 'block';
       } else {
-        showBoardPanelItem(state, items[pickNextIndex(board, items, state)]);
+        showBoardPanelItem(state, items[pickNextIndex(board, items, state)], board);
       }
       state.timer = setTimeout(() => {
         state.tickerEl.style.display = 'none';
