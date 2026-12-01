@@ -121,12 +121,23 @@ const tamagotchiFields = {
   walkRadiusOut: document.getElementById('tamagotchi-walkradius-out'),
 };
 
+// /api/species ne renvoie que les avatars activés (et gratuits). Rechargé à chaque activation/
+// désactivation dans le catalogue. Si l'avatar actuellement choisi pour le Tamagotchi vient d'être
+// désactivé, on le garde dans la liste (marqué) pour ne pas changer son espèce en silence au
+// prochain enregistrement.
 async function loadTamagotchiSpeciesOptions() {
   const res = await fetch('/api/species');
   const list = await res.json();
-  tamagotchiFields.species.innerHTML =
-    '<option value="mascot">🐾 Mascotte officielle</option>' +
-    list.map((s) => `<option value="${s.id}">${s.label}</option>`).join('');
+  const select = tamagotchiFields.species;
+  const current = select.value;
+  const currentLabel = select.selectedOptions[0]?.textContent.replace(/ \(désactivé\)$/, '');
+  let html = '<option value="mascot">🐾 Mascotte officielle</option>' +
+    list.map((s) => `<option value="${s.id}">${escapeHtmlPanel(s.label)}</option>`).join('');
+  if (current && current !== 'mascot' && !list.some((s) => s.id === current)) {
+    html += `<option value="${escapeHtmlPanel(current)}">${escapeHtmlPanel(currentLabel || current)} (désactivé)</option>`;
+  }
+  select.innerHTML = html;
+  if (current) select.value = current;
 }
 
 const TAMAGOTCHI_REACTION_OPTIONS = [
@@ -1291,6 +1302,7 @@ async function loadSettings() {
     lastEventFields[type].posXOut.textContent = `${s.lastEvents[type].position.x}%`;
     lastEventFields[type].posYOut.textContent = `${s.lastEvents[type].position.y}%`;
   }
+  Object.assign(spriteFlipSaved, s.spriteFlip);
   for (const id in spriteFlipFields) {
     spriteFlipFields[id].checked = !!s.spriteFlip[id];
   }
@@ -1350,6 +1362,12 @@ async function loadSettings() {
   followListFields.height.value = s.followList.position.height;
   tamagotchiFields.enabled.checked = s.tamagotchi.enabled;
   tamagotchiFields.species.value = s.tamagotchi.species;
+  if (tamagotchiFields.species.value !== s.tamagotchi.species) {
+    // Espèce enregistrée mais désactivée dans le catalogue : on l'affiche marquée plutôt qu'un menu vide.
+    tamagotchiFields.species.insertAdjacentHTML('beforeend',
+      `<option value="${escapeHtmlPanel(s.tamagotchi.species)}">${escapeHtmlPanel(s.tamagotchi.species)} (désactivé)</option>`);
+    tamagotchiFields.species.value = s.tamagotchi.species;
+  }
   tamagotchiFields.size.value = s.tamagotchi.size;
   tamagotchiFields.showBar.checked = s.tamagotchi.showBar;
   tamagotchiFields.decay.value = s.tamagotchi.decayPerMinute;
@@ -1497,7 +1515,10 @@ async function saveSettings() {
       fontSize: Number(lastEventFields[type].size.value),
       position: { x: Number(lastEventFields[type].posX.value), y: Number(lastEventFields[type].posY.value) },
     }])),
-    spriteFlip: Object.fromEntries(Object.entries(spriteFlipFields).map(([id, cb]) => [id, cb.checked])),
+    // Fusion avec les valeurs déjà enregistrées : un avatar désactivé n'a plus de case dans la liste
+    // de test, mais son réglage d'orientation doit survivre pour quand il sera réactivé.
+    spriteFlip: Object.assign(spriteFlipSaved,
+      Object.fromEntries(Object.entries(spriteFlipFields).map(([id, cb]) => [id, cb.checked]))),
     timers: Object.fromEntries(TIMER_TYPES.map((type) => [type, {
       label: timerFields[type].label.value,
       durationSeconds: Number(timerFields[type].duration.value),
@@ -1701,12 +1722,16 @@ form.addEventListener('submit', (e) => {
 });
 
 // --- Catalogue d'avatars (ajout/activation, routes dédiées — pas settings.json) ---
-// Onglets : "Tous", une entrée par collection (ordre alphabétique), puis "Autres" pour les avatars
-// sans collection. L'onglet choisi est gardé quand la liste se recharge (après un verrouillage, etc.).
-const CATALOG_TAB_ALL = '__all__';
-const CATALOG_TAB_NONE = '__none__';
+// Sous-onglets : "De base" (gratuits pour tous), "Payants" (verrouillés contre des points de chaîne,
+// regroupés par catégorie = champ "Collection") et "Exclusifs" (réservés à des pseudos, affiché
+// seulement s'il y en a). L'onglet choisi est gardé quand la liste se recharge (après un verrouillage, etc.).
+const CATALOG_TABS = [
+  { key: 'base', label: '🎁 De base' },
+  { key: 'paid', label: '💎 Payants (points de chaîne)' },
+  { key: 'exclusive', label: '⭐ Exclusifs' },
+];
 let catalogSpecies = [];
-let catalogTab = CATALOG_TAB_ALL;
+let catalogTab = 'base';
 
 async function loadSpeciesCatalog() {
   const res = await fetch('/api/admin/species');
@@ -1783,6 +1808,12 @@ document.getElementById('owner-avatar-add')?.addEventListener('click', async () 
 
 loadOwnerAvatars();
 
+// Un avatar exclusif reste dans "Exclusifs" même s'il est aussi verrouillé : c'est sa restriction principale.
+function catalogGroupOf(s) {
+  if (s.owners?.length) return 'exclusive';
+  return s.reward ? 'paid' : 'base';
+}
+
 function catalogCollections() {
   return [...new Set(catalogSpecies.map((s) => s.collection).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, 'fr'));
@@ -1792,24 +1823,16 @@ function renderCatalogTabs() {
   const tabsEl = document.getElementById('species-collection-tabs');
   const datalist = document.getElementById('species-collections-datalist');
   if (!tabsEl) return;
-  const collections = catalogCollections();
-  const sansCollection = catalogSpecies.filter((s) => !s.collection).length;
-  if (catalogTab !== CATALOG_TAB_ALL && catalogTab !== CATALOG_TAB_NONE && !collections.includes(catalogTab)) {
-    catalogTab = CATALOG_TAB_ALL;
-  }
-  if (catalogTab === CATALOG_TAB_NONE && !sansCollection) catalogTab = CATALOG_TAB_ALL;
-
-  const tabs = [
-    { key: CATALOG_TAB_ALL, label: 'Tous', count: catalogSpecies.length },
-    ...collections.map((c) => ({ key: c, label: c, count: catalogSpecies.filter((s) => s.collection === c).length })),
-  ];
-  if (sansCollection && collections.length) tabs.push({ key: CATALOG_TAB_NONE, label: 'Autres', count: sansCollection });
+  const counts = { base: 0, paid: 0, exclusive: 0 };
+  for (const s of catalogSpecies) counts[catalogGroupOf(s)] += 1;
+  const tabs = CATALOG_TABS.filter((t) => t.key !== 'exclusive' || counts.exclusive);
+  if (!tabs.some((t) => t.key === catalogTab)) catalogTab = 'base';
 
   tabsEl.innerHTML = tabs.map((t) => `
-    <button type="button" class="nav-tab-btn${t.key === catalogTab ? ' active' : ''}" data-collection-tab="${escapeHtmlPanel(t.key)}">
-      ${escapeHtmlPanel(t.label)} <span class="collection-count">${t.count}</span>
+    <button type="button" class="nav-tab-btn${t.key === catalogTab ? ' active' : ''}" data-collection-tab="${t.key}">
+      ${t.label} <span class="collection-count">${counts[t.key]}</span>
     </button>`).join('');
-  if (datalist) datalist.innerHTML = collections.map((c) => `<option value="${escapeHtmlPanel(c)}"></option>`).join('');
+  if (datalist) datalist.innerHTML = catalogCollections().map((c) => `<option value="${escapeHtmlPanel(c)}"></option>`).join('');
 }
 
 document.getElementById('species-collection-tabs')?.addEventListener('click', (e) => {
@@ -1819,20 +1842,41 @@ document.getElementById('species-collection-tabs')?.addEventListener('click', (e
   renderSpeciesCatalog();
 });
 
+const byLabel = (a, b) => a.label.localeCompare(b.label, 'fr');
+
 function renderSpeciesCatalog() {
   renderCatalogTabs();
   const listEl = document.getElementById('species-catalog-list');
   if (!listEl) return;
-  const list = catalogSpecies.filter((s) => {
-    if (catalogTab === CATALOG_TAB_ALL) return true;
-    if (catalogTab === CATALOG_TAB_NONE) return !s.collection;
-    return s.collection === catalogTab;
-  });
+  const list = catalogSpecies.filter((s) => catalogGroupOf(s) === catalogTab);
   if (!list.length) {
-    listEl.innerHTML = '<p class="hint">Aucun avatar.</p>';
+    listEl.innerHTML = catalogTab === 'paid'
+      ? '<p class="hint">Aucun avatar payant. Verrouille un avatar de base contre des points pour qu’il apparaisse ici.</p>'
+      : '<p class="hint">Aucun avatar.</p>';
     return;
   }
-  listEl.innerHTML = list.map((s) => `
+  if (catalogTab !== 'paid') {
+    listEl.innerHTML = list.sort(byLabel).map(catalogCardHtml).join('');
+    return;
+  }
+  // Payants : une section par catégorie (ordre alphabétique, "Sans catégorie" en dernier),
+  // triés par coût croissant puis par nom à l'intérieur.
+  const groups = new Map();
+  for (const s of list) {
+    const key = s.collection || '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  }
+  const keys = [...groups.keys()].sort((a, b) => (!a) - (!b) || a.localeCompare(b, 'fr'));
+  listEl.innerHTML = keys.map((key) => {
+    const items = groups.get(key).sort((a, b) => a.reward.cost - b.reward.cost || byLabel(a, b));
+    return `<h4 class="catalog-category-title">${key ? escapeHtmlPanel(key) : 'Sans catégorie'} <span class="collection-count">${items.length}</span></h4>
+      ${items.map(catalogCardHtml).join('')}`;
+  }).join('');
+}
+
+function catalogCardHtml(s) {
+  return `
     <div class="cc-card" data-id="${s.id}">
       <div class="cc-card-head">
         <img src="${s.src}" alt="" style="width:40px;height:40px;object-fit:contain;" />
@@ -1866,7 +1910,7 @@ function renderSpeciesCatalog() {
         <button type="button" class="species-icons-btn" data-src="${s.src}" data-label="${escapeHtmlPanel(s.id)}">Télécharger les icônes pour Twitch</button>
       </div>
     </div>
-  `).join('');
+  `;
 }
 
 document.getElementById('species-create-btn')?.addEventListener('click', async () => {
@@ -1977,11 +2021,17 @@ document.getElementById('species-catalog-list')?.addEventListener('change', asyn
   const id = card.dataset.id;
 
   if (e.target.classList.contains('species-enabled')) {
-    await fetch(`/api/admin/species/${id}`, {
+    const res = await fetch(`/api/admin/species/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: e.target.checked }),
     });
+    if (!res.ok) { e.target.checked = !e.target.checked; return; }
+    const entry = catalogSpecies.find((s) => s.id === id);
+    if (entry) entry.enabled = e.target.checked;
+    // Les autres listes d'avatars du dashboard (test des personnages, espèce du Tamagotchi)
+    // doivent suivre l'activation/désactivation tout de suite.
+    await Promise.all([loadTestAvatars(), loadTamagotchiSpeciesOptions()]);
   } else if (e.target.classList.contains('species-owners')) {
     const res = await fetch(`/api/admin/species/${id}`, {
       method: 'PATCH',
@@ -2689,13 +2739,22 @@ document.querySelectorAll('.nav-cat-btn').forEach((btn) => {
 });
 
 const spriteFlipFields = { 'mon-avatar': document.getElementById('ownerFlip') };
+const spriteFlipSaved = {};
 
 async function loadTestAvatars() {
   // /api/admin/species (pas /api/species) : la liste de test doit inclure même les avatars
   // verrouillés par points, pour pouvoir les prévisualiser/régler le flip avant de les proposer.
+  // Les avatars désactivés dans le catalogue n'y apparaissent pas.
   const res = await fetch('/api/admin/species');
-  const list = (await res.json()).filter((s) => !s.reserved);
+  const list = (await res.json()).filter((s) => !s.reserved && s.enabled);
   const container = document.getElementById('test-avatar-list');
+  // Reconstruite à chaque changement du catalogue : on garde l'état des cases déjà affichées
+  // (même non enregistré) et on oublie celles des avatars qui ne sont plus listés.
+  for (const id of Object.keys(spriteFlipFields)) {
+    if (id === 'mon-avatar') continue;
+    spriteFlipSaved[id] = spriteFlipFields[id].checked;
+    delete spriteFlipFields[id];
+  }
   container.innerHTML = '';
   list.forEach((s) => {
     const row = document.createElement('div');
@@ -2711,6 +2770,7 @@ async function loadTestAvatars() {
     `;
     container.appendChild(row);
     spriteFlipFields[s.id] = row.querySelector('.test-avatar-flip');
+    spriteFlipFields[s.id].checked = !!spriteFlipSaved[s.id];
   });
   container.querySelectorAll('.test-avatar-show').forEach((btn) => {
     btn.addEventListener('click', () => fetch(`/api/admin/test-avatar/${btn.dataset.species}`, { method: 'POST' }));
