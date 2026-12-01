@@ -1732,6 +1732,9 @@ const CATALOG_TABS = [
 ];
 let catalogSpecies = [];
 let catalogTab = 'base';
+// Sous-catégorie choisie dans "Payants" : '' (sans catégorie) ou le nom d'une collection.
+// null = pas encore choisie → première catégorie.
+let catalogPaidTab = null;
 
 async function loadSpeciesCatalog() {
   const res = await fetch('/api/admin/species');
@@ -1814,9 +1817,22 @@ function catalogGroupOf(s) {
   return s.reward ? 'paid' : 'base';
 }
 
+// Catégories toujours proposées comme onglets dans "Payants" (même vides), dans cet ordre.
+// Un avatar y est rangé si son champ "Collection" vaut ce nom (majuscules/accents ignorés : "ete" → Été).
+const PAID_FIXED_CATEGORIES = ['Hiver', 'Printemps', 'Été', 'Automne'];
+const normCategory = (c) => (c || '').trim().toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu, '');
+
+// Catégorie d'un avatar : le nom d'une catégorie fixe s'il y correspond, sinon sa collection telle quelle ('' = aucune).
+function categoryOf(s) {
+  const n = normCategory(s.collection);
+  return PAID_FIXED_CATEGORIES.find((c) => normCategory(c) === n) || (s.collection || '').trim();
+}
+
 function catalogCollections() {
-  return [...new Set(catalogSpecies.map((s) => s.collection).filter(Boolean))]
+  const others = [...new Set(catalogSpecies.map(categoryOf).filter(Boolean))]
+    .filter((c) => !PAID_FIXED_CATEGORIES.includes(c))
     .sort((a, b) => a.localeCompare(b, 'fr'));
+  return [...PAID_FIXED_CATEGORIES, ...others];
 }
 
 function renderCatalogTabs() {
@@ -1842,37 +1858,55 @@ document.getElementById('species-collection-tabs')?.addEventListener('click', (e
   renderSpeciesCatalog();
 });
 
+// Onglets de "Payants" : les saisons (toujours), puis les autres catégories utilisées (ordre
+// alphabétique), puis "Sans catégorie" ('') s'il y en a.
+function paidCategories(paid) {
+  const used = new Set(paid.map(categoryOf));
+  const others = [...used].filter((c) => c && !PAID_FIXED_CATEGORIES.includes(c))
+    .sort((a, b) => a.localeCompare(b, 'fr'));
+  return [...PAID_FIXED_CATEGORIES, ...others, ...(used.has('') ? [''] : [])];
+}
+
+function renderPaidTabs(paid) {
+  const el = document.getElementById('species-paid-tabs');
+  if (!el) return;
+  el.hidden = catalogTab !== 'paid';
+  if (el.hidden) return;
+  const cats = paidCategories(paid);
+  if (!cats.includes(catalogPaidTab)) catalogPaidTab = cats[0];
+  const tabs = cats.map((c) => ({ key: c, label: c || 'Sans catégorie', count: paid.filter((s) => categoryOf(s) === c).length }));
+  el.innerHTML = tabs.map((t) => `
+    <button type="button" class="nav-tab-btn${t.key === catalogPaidTab ? ' active' : ''}" data-paid-tab="${escapeHtmlPanel(t.key)}">
+      ${escapeHtmlPanel(t.label)} <span class="collection-count">${t.count}</span>
+    </button>`).join('');
+}
+
+document.getElementById('species-paid-tabs')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-paid-tab]');
+  if (!btn) return;
+  catalogPaidTab = btn.dataset.paidTab;
+  renderSpeciesCatalog();
+});
+
 const byLabel = (a, b) => a.label.localeCompare(b.label, 'fr');
 
 function renderSpeciesCatalog() {
   renderCatalogTabs();
   const listEl = document.getElementById('species-catalog-list');
   if (!listEl) return;
-  const list = catalogSpecies.filter((s) => catalogGroupOf(s) === catalogTab);
-  if (!list.length) {
-    listEl.innerHTML = catalogTab === 'paid'
-      ? '<p class="hint">Aucun avatar payant. Verrouille un avatar de base contre des points pour qu’il apparaisse ici.</p>'
-      : '<p class="hint">Aucun avatar.</p>';
-    return;
-  }
+  let list = catalogSpecies.filter((s) => catalogGroupOf(s) === catalogTab);
+  renderPaidTabs(list);
   if (catalogTab !== 'paid') {
-    listEl.innerHTML = list.sort(byLabel).map(catalogCardHtml).join('');
+    listEl.innerHTML = list.length ? list.sort(byLabel).map(catalogCardHtml).join('') : '<p class="hint">Aucun avatar.</p>';
     return;
   }
-  // Payants : une section par catégorie (ordre alphabétique, "Sans catégorie" en dernier),
-  // triés par coût croissant puis par nom à l'intérieur.
-  const groups = new Map();
-  for (const s of list) {
-    const key = s.collection || '';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(s);
+  // Payants : uniquement la sous-catégorie (onglet) choisie, triée par coût croissant puis par nom.
+  list = list.filter((s) => categoryOf(s) === catalogPaidTab);
+  if (!list.length) {
+    listEl.innerHTML = `<p class="hint">Aucun avatar payant dans « ${escapeHtmlPanel(catalogPaidTab || 'Sans catégorie')} ». Verrouille un avatar contre des points et mets « ${escapeHtmlPanel(catalogPaidTab || '…')} » dans son champ Collection pour qu’il apparaisse ici.</p>`;
+    return;
   }
-  const keys = [...groups.keys()].sort((a, b) => (!a) - (!b) || a.localeCompare(b, 'fr'));
-  listEl.innerHTML = keys.map((key) => {
-    const items = groups.get(key).sort((a, b) => a.reward.cost - b.reward.cost || byLabel(a, b));
-    return `<h4 class="catalog-category-title">${key ? escapeHtmlPanel(key) : 'Sans catégorie'} <span class="collection-count">${items.length}</span></h4>
-      ${items.map(catalogCardHtml).join('')}`;
-  }).join('');
+  listEl.innerHTML = list.sort((a, b) => a.reward.cost - b.reward.cost || byLabel(a, b)).map(catalogCardHtml).join('');
 }
 
 function catalogCardHtml(s) {
