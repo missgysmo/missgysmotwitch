@@ -341,6 +341,7 @@ function createDeckRouter({
       commands: s.customCommands.map((c) => ({
         id: c.id,
         label: `${c.type === 'reaction' ? '✨' : c.type === 'video' ? '🎬' : '🔔'} ${c.command || ''} ${c.label || ''}`.trim(),
+        command: c.command, name: c.label, type: c.type,
       })),
       timers: Object.entries(s.timers).map(([id, t]) => ({ id, label: t.label || id })),
       boards: s.messageBoards.map((b) => ({ id: b.id, label: b.label })),

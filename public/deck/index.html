@@ -40,6 +40,7 @@
 
     <div id="edit-bar" class="edit-bar" hidden>
       <span>Mode édition : touche un bouton pour le modifier.</span>
+      <button type="button" id="cmd-picker-open">🔊 Choisir les commandes</button>
       <button type="button" id="page-rename">Renommer la page</button>
       <button type="button" id="page-delete">Supprimer la page</button>
       <button type="button" id="edit-done" class="btn-primary">Terminé</button>
@@ -48,6 +49,15 @@
     <main id="grid" class="grid"></main>
     <div id="toast" class="toast" hidden></div>
   </section>
+
+  <!-- Sélecteur de commandes de tchat (sons, vidéos, réactions) pour la page affichée -->
+  <dialog id="cmd-picker">
+    <h2 id="cmd-picker-title">Commandes</h2>
+    <p class="hint">Coche une commande pour ajouter son bouton sur cette page, décoche pour le retirer. <span id="cmd-picker-count"></span></p>
+    <input type="search" id="cmd-picker-search" placeholder="Rechercher (ex : honteux)" autocomplete="off" />
+    <div id="cmd-picker-list" class="cmd-picker-list"></div>
+    <div class="editor-actions"><div class="left"></div><div class="right"><button type="button" id="cmd-picker-close" class="btn-primary">Terminé</button></div></div>
+  </dialog>
 
   <!-- Éditeur d'un bouton -->
   <dialog id="editor">

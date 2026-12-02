@@ -199,6 +199,47 @@ textarea { resize: vertical; min-height: 4.5em; }
   font-size: 0.8em;
   opacity: .8;
 }
+/* ✕ pour retirer un bouton en mode édition */
+.tile-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 1.9em;
+  height: 1.9em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.8em;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0,0,0,.45);
+  z-index: 2;
+}
+.tile-del:hover { filter: brightness(1.15); }
+
+/* Sélecteur de commandes */
+#cmd-picker input[type=search] { width: 100%; margin: 0.4rem 0 0.6rem; }
+.cmd-picker-list {
+  display: grid;
+  gap: 0.25rem;
+  max-height: min(55vh, 460px);
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+.cmd-pick {
+  display: flex !important;
+  align-items: center;
+  gap: 0.55rem !important;
+  margin: 0 !important;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.cmd-pick input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
+.cmd-pick.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
+
 .tile.add {
   background: transparent;
   background-image: none;

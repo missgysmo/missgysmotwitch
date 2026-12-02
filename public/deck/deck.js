@@ -172,6 +172,7 @@ function tileHtml(b) {
   const cls = has ? (active ? ' active' : (b.action.type === 'obs.mute' ? '' : ' inactive')) : '';
   return `<button type="button" class="tile${cls}" data-id="${esc(b.id)}" style="--tile:${esc(b.color)}">
     ${badgeFor(b, active)}
+    ${editing ? '<span class="tile-del" data-del title="Retirer ce bouton">✕</span>' : ''}
     <span class="tile-icon">${esc(b.icon || ACTIONS[b.action.type]?.icon || '')}</span>
     <span class="tile-label">${esc(b.label)}</span>
   </button>`;
@@ -281,13 +282,20 @@ function flash(el, cls) {
   setTimeout(() => el.classList.remove(cls), 700);
 }
 
-$('grid').addEventListener('click', (e) => {
+$('grid').addEventListener('click', async (e) => {
   const page = currentPage();
   if (e.target.closest('[data-add]')) { openEditor(deck.pages.indexOf(page), null); return; }
   const el = e.target.closest('.tile[data-id]');
   if (!el) return;
   const idx = page.buttons.findIndex((b) => b.id === el.dataset.id);
   if (idx < 0) return;
+  // ✕ en mode édition : retire le bouton tout de suite
+  if (editing && e.target.closest('[data-del]')) {
+    const [removed] = page.buttons.splice(idx, 1);
+    await persist();
+    toast(`« ${removed.label || 'Bouton'} » retiré.`, true);
+    return;
+  }
   if (editing) openEditor(deck.pages.indexOf(page), idx);
   else press(el, page.buttons[idx]);
 });
@@ -321,6 +329,60 @@ async function persist() {
   }
   render();
 }
+
+// ---------- Sélecteur de commandes (sons, vidéos, réactions) : cocher = bouton ajouté sur la page ----------
+
+const CMD_TYPE_ICON = { sound: '🔔', video: '🎬', reaction: '✨' };
+const CMD_TYPE_COLOR = { sound: '#2f6fde', video: '#d63f8c', reaction: '#5b3fd1' };
+
+function commandTileLabel(c) {
+  const name = (c.name || '').trim();
+  const word = (c.command || '').replace(/^!/, '');
+  return (name && name.length <= 16 ? name : word || name).slice(0, 40);
+}
+
+function renderCmdPicker() {
+  const page = currentPage();
+  const onPage = new Set(page.buttons.filter((b) => b.action.type === 'bot.command').map((b) => b.action.commandId));
+  const q = $('cmd-picker-search').value.trim().toLowerCase();
+  const list = (options?.commands || []).filter((c) => !q || c.label.toLowerCase().includes(q));
+  $('cmd-picker-count').textContent = `${onPage.size} sur cette page`;
+  $('cmd-picker-list').innerHTML = list.length
+    ? list.map((c) => `<label class="cmd-pick${onPage.has(c.id) ? ' on' : ''}"><input type="checkbox" data-cmd="${esc(c.id)}" ${onPage.has(c.id) ? 'checked' : ''} /> <span>${esc(c.label)}</span></label>`).join('')
+    : `<p class="hint">${options?.commands?.length ? 'Aucune commande ne correspond.' : 'Aucune commande trouvée. Crée-les dans le dashboard → Commandes de tchat.'}</p>`;
+}
+
+$('cmd-picker-open').addEventListener('click', async () => {
+  $('cmd-picker-title').textContent = `Commandes sur « ${currentPage().name} »`;
+  $('cmd-picker-search').value = '';
+  $('cmd-picker-list').innerHTML = '<p class="hint">Chargement…</p>';
+  $('cmd-picker').showModal();
+  await loadOptions();
+  renderCmdPicker();
+  $('cmd-picker-search').focus();
+});
+$('cmd-picker-search').addEventListener('input', renderCmdPicker);
+$('cmd-picker-close').addEventListener('click', () => $('cmd-picker').close());
+$('cmd-picker-list').addEventListener('change', async (e) => {
+  const box = e.target.closest('[data-cmd]');
+  if (!box) return;
+  const page = currentPage();
+  const c = (options?.commands || []).find((x) => x.id === box.dataset.cmd);
+  if (box.checked) {
+    if (page.buttons.length >= 60) { box.checked = false; toast('60 boutons maximum par page : crée une autre page.'); return; }
+    page.buttons.push({
+      id: Math.random().toString(36).slice(2, 14),
+      label: commandTileLabel(c || {}),
+      icon: CMD_TYPE_ICON[c?.type] || '🔊',
+      color: CMD_TYPE_COLOR[c?.type] || '#2a2a3a',
+      action: { type: 'bot.command', commandId: box.dataset.cmd },
+    });
+  } else {
+    page.buttons = page.buttons.filter((b) => !(b.action.type === 'bot.command' && b.action.commandId === box.dataset.cmd));
+  }
+  await persist();
+  renderCmdPicker();
+});
 
 $('edit-toggle').addEventListener('click', () => { editing = !editing; render(); if (!editing) applyActiveState(); });
 $('edit-done').addEventListener('click', () => { editing = false; render(); applyActiveState(); });
