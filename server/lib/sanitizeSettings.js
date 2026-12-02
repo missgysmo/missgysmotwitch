@@ -312,8 +312,11 @@ function sanitizeTamagotchiChatAction(input, fallback) {
 // resterait déclenchable — on désactive silencieusement les suivantes plutôt que de laisser
 // une action configurée mais qui ne se déclenchera jamais sans que personne ne le sache.
 const TAMAGOTCHI_ACTION_IDS = ['pet', 'feed', 'play', 'wash', 'sleep', 'heal'];
-const TAMAGOTCHI_STAGES = ['baby', 'child', 'teen', 'adult'];
+const TAMAGOTCHI_STAGES = ['egg', 'baby', 'child', 'teen', 'adult'];
+// Images intégrées pour l'apparence par âge (voir TAMA_BUILTIN_SPRITES dans overlay.js)
+const TAMAGOTCHI_BUILTIN_LOOKS = ['moka-egg', 'moka-baby', 'moka-child', 'moka-adult', 'snow-egg'];
 const validTamagotchiSpecies = (v) => v === 'mascot' || !!species.getById(v);
+const validStageLook = (v) => validTamagotchiSpecies(v) || TAMAGOTCHI_BUILTIN_LOOKS.includes(v);
 
 function dedupeTamagotchiCommands(actions, statusCommand) {
   const seen = new Set(statusCommand ? [statusCommand] : []);
@@ -334,7 +337,7 @@ function sanitizeTamagotchiConfig(input, fallback) {
     species: validTamagotchiSpecies(input?.species) ? input.species : fallback.species,
     stageSpecies: Object.fromEntries(TAMAGOTCHI_STAGES.map((st) => {
       const v = input?.stageSpecies?.[st];
-      return [st, v === '' || validTamagotchiSpecies(v) ? v : (fallback.stageSpecies?.[st] ?? '')];
+      return [st, v === '' || validStageLook(v) ? v : (fallback.stageSpecies?.[st] ?? '')];
     })),
     needsSpeed: clamp(input?.needsSpeed, 0, 5, fallback.needsSpeed),
     growthSpeed: clamp(input?.growthSpeed, 0, 20, fallback.growthSpeed),

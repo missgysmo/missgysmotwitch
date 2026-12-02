@@ -63,6 +63,19 @@ let tamagotchiIdleTimer = null;
 const TAMAGOTCHI_IDLE_GESTURES = ['idle-stretch', 'idle-look-left', 'idle-look-right'];
 // Dernier état reçu du serveur (besoins, étape d'évolution…) ; null tant qu'il n'est pas arrivé.
 let tamaState = null;
+// Déclarées ici (avant applySettings() plus bas) : utilisées dès le premier affichage de la mascotte.
+const TAMA_STAGE_SCALE = { egg: 0.62, baby: 0.55, child: 0.7, teen: 0.85, adult: 1 };
+// Images intégrées utilisables à chaque âge (dashboard → Mascotte → Apparence à chaque âge)
+const TAMA_BUILTIN_SPRITES = {
+  'moka-egg': '/overlay/sprites/moka-egg.png',
+  'moka-baby': '/overlay/sprites/moka-baby.png',
+  'moka-child': '/overlay/sprites/moka-child.png',
+  'moka-adult': '/overlay/sprites/moka-adult.png',
+  mascot: '/overlay/sprites/mascot.png',
+};
+// Avec la mascotte officielle, chaque âge a par défaut son image de Moka (planche de la streameuse) :
+// œuf du nid → bébé dans sa coquille → enfant à la cape de feuilles → ado = chaton à capuche → chat-druide adulte.
+const TAMA_MOKA_LINE = { egg: 'moka-egg', baby: 'moka-baby', child: 'moka-child', teen: 'mascot', adult: 'moka-adult' };
 
 // Permet d'ajouter chaque module comme source OBS indépendante :
 // /overlay/?modules=avatars,chat,canvas,timers — sans le paramètre du tout : tous activés
@@ -762,7 +775,6 @@ function spawnTamagotchiLeaves() {
 }
 
 // ---------- Besoins, évolution, actions (Tamagotchi) ----------
-const TAMA_STAGE_SCALE = { egg: 0.6, baby: 0.5, child: 0.68, teen: 0.84, adult: 1 };
 const TAMA_STAGES = Object.keys(TAMA_STAGE_SCALE);
 const TAMA_STATS = [['hunger', '🍖'], ['happiness', '💜'], ['energy', '⚡'], ['hygiene', '🫧']];
 const TAMA_PARTICLES = {
@@ -772,9 +784,11 @@ const TAMA_PARTICLES = {
 
 function tamagotchiSpriteSrc() {
   const t = settings.tamagotchi;
-  if (tamaState?.stage === 'egg') return tamaState.progress >= 0.6 ? '/overlay/sprites/egg-cracked.svg' : '/overlay/sprites/egg.svg';
-  const sp = (tamaState && t.stageSpecies?.[tamaState.stage]) || t.species;
-  return sp === 'mascot' ? '/overlay/sprites/mascot.png' : spriteSrcFor(sp);
+  const stage = tamaState?.stage || 'adult';
+  const id = t.stageSpecies?.[stage]
+    || (t.species === 'mascot' ? TAMA_MOKA_LINE[stage] : (stage === 'egg' ? 'snow-egg' : t.species));
+  if (id === 'snow-egg') return tamaState?.progress >= 0.6 ? '/overlay/sprites/egg-cracked.svg' : '/overlay/sprites/egg.svg';
+  return TAMA_BUILTIN_SPRITES[id] || spriteSrcFor(id);
 }
 
 // Les avatars ont souvent beaucoup de vide transparent autour du personnage : on utilise la version

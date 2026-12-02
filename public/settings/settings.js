@@ -150,14 +150,22 @@ async function loadTamagotchiSpeciesOptions() {
     const el = document.getElementById(`tamagotchi-stage-${st}`);
     if (!el) continue;
     const cur = el.value;
-    el.innerHTML = '<option value="">(même personnage, en plus petit)</option>' +
-      '<option value="mascot">🐾 Mascotte officielle</option>' +
-      list.map((s) => `<option value="${s.id}">${escapeHtmlPanel(s.label)}</option>`).join('');
+    el.innerHTML = '<option value="">✨ Par défaut</option>' +
+      '<optgroup label="Images de Moka">' +
+      '<option value="moka-egg">🥚 Œuf dans son nid</option>' +
+      '<option value="moka-baby">🐣 Chaton dans sa coquille</option>' +
+      '<option value="moka-child">🍃 Chaton à la cape de feuilles</option>' +
+      '<option value="mascot">🐾 Chaton à capuche</option>' +
+      '<option value="moka-adult">🌟 Chat-druide</option>' +
+      '<option value="snow-egg">❄️ Œuf de neige (dessiné)</option>' +
+      '</optgroup><optgroup label="Avatars du catalogue">' +
+      list.map((s) => `<option value="${s.id}">${escapeHtmlPanel(s.label)}</option>`).join('') +
+      '</optgroup>';
     if (cur && ![...el.options].some((o) => o.value === cur)) el.insertAdjacentHTML('beforeend', `<option value="${escapeHtmlPanel(cur)}">${escapeHtmlPanel(cur)} (désactivé)</option>`);
     el.value = cur;
   }
 }
-const TAMAGOTCHI_STAGE_IDS = ['baby', 'child', 'teen', 'adult'];
+const TAMAGOTCHI_STAGE_IDS = ['egg', 'baby', 'child', 'teen', 'adult'];
 
 const TAMAGOTCHI_REACTION_OPTIONS = [
   ['none', 'Aucune'],

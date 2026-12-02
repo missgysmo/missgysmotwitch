@@ -223,7 +223,7 @@ const DEFAULT_SETTINGS = {
     showName: true,
     species: 'mascot',
     // apparence par étape d'évolution ('' = même personnage que "species", juste plus petit)
-    stageSpecies: { baby: '', child: '', teen: '', adult: '' },
+    stageSpecies: { egg: '', baby: '', child: '', teen: '', adult: '' },
     // vitesse à laquelle les besoins (faim, fatigue, saleté) augmentent ; 1 = normal
     needsSpeed: 1,
     // vitesse de croissance œuf → adulte ; 1 = normal (environ 25 h de live jusqu'à l'âge adulte)
