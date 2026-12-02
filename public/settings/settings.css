@@ -149,6 +149,36 @@ form {
 
 .tamagotchi-test-row button:hover { color: #f1f1f5; border-color: #45455a; }
 
+.sound-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.sound-lib-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #2a2a35;
+  border-radius: 8px;
+  background: #14141a;
+}
+.sound-lib-name { flex: 1; font-size: 0.88rem; display: flex; flex-direction: column; }
+.sound-lib-name small { color: #8a8aa0; font-size: 0.75rem; }
+.sound-lib-play, .sound-lib-add {
+  border: 1px solid #3a3a4a;
+  border-radius: 7px;
+  background: #22222c;
+  color: #e6e6f0;
+  cursor: pointer;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.82rem;
+}
+.sound-lib-play { width: 2.1rem; }
+.sound-lib-play:hover, .sound-lib-add:hover { border-color: #8a6bd1; background: #2a2440; }
+.sound-lib-added { color: #7bd88f; font-size: 0.8rem; }
+
 .tama-live {
   padding: 0.9rem 1rem;
   border: 1px solid #3a2f63;

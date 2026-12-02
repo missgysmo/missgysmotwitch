@@ -3,6 +3,7 @@ const os = require('os');
 const crypto = require('crypto');
 const pc = require('../lib/pcActions');
 const { isPlayable, commandPayload } = require('../customCommandsService');
+const { createRemoteBot, normalizeUrl } = require('../lib/remoteBot');
 
 // Stream Deck (page /deck/, téléphone ou fenêtre sur le PC) : des pages de boutons, chacun
 // rattaché à UNE action enregistrée ici (OBS, bot, chat, raccourci PC). Appuyer sur un bouton
@@ -42,6 +43,8 @@ const DEFAULT_DECK = {
   columns: 4,
   // Activé par défaut (adresse/port standard d'OBS) : il ne reste que le mot de passe à donner.
   obs: { enabled: true, host: '127.0.0.1', port: 4455, password: '' },
+  // Bot en ligne (celui qu'affiche OBS) : les boutons « Bot » y sont exécutés quand c'est activé.
+  remote: { enabled: false, url: '', password: '' },
   pages: [{ id: 'main', name: 'Principal', buttons: [] }],
 };
 
@@ -95,17 +98,24 @@ function createDeckRouter({
     return {
       columns: Math.min(8, Math.max(2, Number(saved.columns) || DEFAULT_DECK.columns)),
       obs: { ...DEFAULT_DECK.obs, ...(saved.obs || {}) },
+      remote: { ...DEFAULT_DECK.remote, ...(saved.remote || {}) },
       pages: Array.isArray(saved.pages) && saved.pages.length ? saved.pages : structuredClone(DEFAULT_DECK.pages),
     };
   }
 
-  // Le mot de passe OBS ne repart jamais vers le navigateur.
+  // Les mots de passe (OBS, bot en ligne) ne repartent jamais vers le navigateur.
   function publicDeck(deck) {
     const { password, ...obsRest } = deck.obs;
-    return { ...deck, obs: { ...obsRest, hasPassword: !!password } };
+    const { password: remotePassword, ...remoteRest } = deck.remote;
+    return { ...deck, obs: { ...obsRest, hasPassword: !!password }, remote: { ...remoteRest, hasPassword: !!remotePassword } };
   }
 
   obs.configure(getDeck().obs);
+  const remote = createRemoteBot({ getConfig: () => getDeck().remote });
+  // Boutons exécutés sur le bot en ligne quand il est configuré (tout ce qui touche l'overlay et ses données).
+  const isRemoteAction = (action) => remote.isEnabled() && action.type.startsWith('bot.');
+  // Types qu'un autre deck (celui du PC) peut demander d'exécuter ici via /run.
+  const RUNNABLE_FROM_REMOTE = (type) => type.startsWith('bot.') || type === 'chat.message';
 
   function findButton(deck, id) {
     for (const page of deck.pages) {
@@ -123,6 +133,11 @@ function createDeckRouter({
   }
 
   async function runAction(action, extra) {
+    if (isRemoteAction(action)) return remote.run(action, extra);
+    return runLocalAction(action, extra);
+  }
+
+  async function runLocalAction(action, extra) {
     const s = store.getSettings();
     switch (action.type) {
       case 'obs.scene': return obs.setScene(action.scene);
@@ -247,15 +262,80 @@ function createDeckRouter({
     const s = store.getSettings();
     const status = obs.getStatus();
     const active = {};
-    await Promise.all(deck.pages.flatMap((p) => p.buttons).map(async (b) => {
+    const buttons = deck.pages.flatMap((p) => p.buttons);
+    const remoteButtons = buttons.filter((b) => isRemoteAction(b.action));
+    await Promise.all(buttons.filter((b) => !isRemoteAction(b.action)).map(async (b) => {
       const v = await buttonActive(b.action, s, status);
       if (v !== null && v !== undefined) active[b.id] = v;
     }));
-    res.json({ obs: status, active });
+    // États des boutons « Bot » demandés au bot en ligne, en un seul appel
+    const withState = remoteButtons.filter((b) => ['bot.board', 'bot.graffiti', 'bot.tama'].includes(b.action.type));
+    if (withState.length) {
+      try {
+        const { states } = await remote.states(withState.map((b) => b.action));
+        withState.forEach((b, i) => { if (states?.[i] !== null && states?.[i] !== undefined) active[b.id] = states[i]; });
+      } catch { /* bot en ligne injoignable : boutons sans état */ }
+    }
+    res.json({ obs: status, active, remote: remote.status() });
+  });
+
+  // Appelés par le deck du PC quand ce bot-ci est « le bot en ligne » : exécuter une action / lire des états.
+  router.post('/api/admin/deck/run', requireAdmin, async (req, res) => {
+    try {
+      if (!RUNNABLE_FROM_REMOTE(String(req.body?.action?.type || ''))) throw new Error('Action non autorisée à distance.');
+      const action = sanitizeAction(req.body.action);
+      const result = await runLocalAction(action, req.body?.extra);
+      res.json({ ok: true, text: typeof result?.text === 'string' ? result.text : undefined });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.post('/api/admin/deck/states', requireAdmin, async (req, res) => {
+    const s = store.getSettings();
+    const list = Array.isArray(req.body?.actions) ? req.body.actions.slice(0, 100) : [];
+    const states = await Promise.all(list.map(async (a) => {
+      try { return await buttonActive(sanitizeAction(a), s, obs.getStatus()); } catch { return null; }
+    }));
+    res.json({ states });
+  });
+
+  // Connexion au bot en ligne : mot de passe gardé tel quel s'il n'est pas renvoyé (champ laissé vide).
+  router.put('/api/admin/deck/remote', requireAdmin, async (req, res) => {
+    const deck = getDeck();
+    const b = req.body || {};
+    const url = normalizeUrl(b.url);
+    if (url === null) return res.status(400).json({ error: 'Adresse du bot en ligne invalide.' });
+    deck.remote = {
+      enabled: b.enabled === true && !!url,
+      url,
+      password: typeof b.password === 'string' && b.password !== '' ? b.password.slice(0, 200) : deck.remote.password,
+    };
+    store.setDeck(deck);
+    remote.reset();
+    let test = null;
+    if (deck.remote.enabled) {
+      try { await remote.test(); test = { ok: true }; } catch (err) { test = { ok: false, error: err.message }; }
+    }
+    res.json({ deck: publicDeck(deck), test });
   });
 
   // Listes pour l'éditeur de boutons (menus déroulants).
   router.get('/api/admin/deck/options', requireAdmin, async (req, res) => {
+    if (remote.isEnabled() && req.query.local !== '1') {
+      // Listes (commandes, chronos, zones…) du bot en ligne, scènes/sons OBS du PC
+      try {
+        const r = await remote.options();
+        const out = { commands: r.commands || [], timers: r.timers || [], boards: r.boards || [], alerts: r.alerts || [],
+          obs: { connected: obs.isConnected(), scenes: [], inputs: [] }, remote: true };
+        if (obs.isConnected()) {
+          try { [out.obs.scenes, out.obs.inputs] = await Promise.all([obs.listScenes(), obs.listInputs()]); } catch { /* saisie libre */ }
+        }
+        return res.json(out);
+      } catch (err) {
+        return res.status(502).json({ error: err.message });
+      }
+    }
     const s = store.getSettings();
     const out = {
       commands: s.customCommands.map((c) => ({

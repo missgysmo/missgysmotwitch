@@ -217,6 +217,13 @@ async function pollState() {
     pill.title = data.obs.status === 'connected' ? 'Connecté à OBS' : (data.obs.message || 'OBS non connecté');
     pill.textContent = data.obs.status === 'connected' ? 'OBS ●' : 'OBS ✕';
     $('set-obs-status').textContent = obsStatusText(data.obs);
+    const r = data.remote || { enabled: false };
+    const rp = $('remote-pill');
+    rp.hidden = !r.enabled;
+    rp.className = `obs-pill ${r.error ? 'error' : 'connected'}`;
+    rp.textContent = r.error ? 'En ligne ✕' : 'En ligne ●';
+    rp.title = r.error || `Boutons « Bot » envoyés au bot en ligne (${r.url || ''})`;
+    if (r.enabled) $('set-remote-status').textContent = r.error ? `❌ ${r.error}` : '✅ Connecté au bot en ligne.';
     applyActiveState();
   } catch { /* hors ligne : on réessaie au prochain tour */ }
 }
@@ -338,7 +345,12 @@ $('page-delete').addEventListener('click', async () => {
 // ---------- Éditeur de bouton ----------
 
 async function loadOptions() {
-  try { options = await api('GET', '/api/admin/deck/options'); } catch { options = options || { commands: [], timers: [], boards: [], alerts: [], obs: { scenes: [], inputs: [] } }; }
+  try {
+    options = await api('GET', '/api/admin/deck/options');
+  } catch (err) {
+    toast(err.message); // ex. bot en ligne injoignable : listes de commandes vides
+    options = options || { commands: [], timers: [], boards: [], alerts: [], obs: { scenes: [], inputs: [] } };
+  }
 }
 
 function optionList(name) {
@@ -556,6 +568,11 @@ $('settings-open').addEventListener('click', () => {
   $('set-obs-host').value = deck.obs.host;
   $('set-obs-port').value = deck.obs.port;
   $('set-obs-password').value = '';
+  $('set-remote-enabled').checked = !!deck.remote?.enabled;
+  $('set-remote-url').value = deck.remote?.url || '';
+  $('set-remote-password').value = '';
+  $('set-remote-password').placeholder = deck.remote?.hasPassword ? '•••••• (inchangé si vide)' : 'Mot de passe du dashboard en ligne';
+  if (!deck.remote?.enabled) $('set-remote-status').textContent = '';
   $('set-obs-password').placeholder = deck.obs.hasPassword ? '•••••• (inchangé si vide)' : 'Laisse vide si OBS n\'en demande pas';
   // Déjà dans une petite fenêtre (ouverte par ce bouton) : inutile de le reproposer.
   $('set-window-row').hidden = !!window.opener || window.innerWidth < 700;
@@ -565,6 +582,9 @@ $('settings-open').addEventListener('click', () => {
 // (oublier de la cocher faisait croire qu'OBS refusait la connexion).
 for (const id of ['set-obs-password', 'set-obs-host', 'set-obs-port']) {
   $(id).addEventListener('input', () => { $('set-obs-enabled').checked = true; });
+}
+for (const id of ['set-remote-url', 'set-remote-password']) {
+  $(id).addEventListener('input', () => { $('set-remote-enabled').checked = true; });
 }
 $('set-columns').addEventListener('input', () => {
   $('set-columns-out').textContent = $('set-columns').value;
@@ -595,6 +615,18 @@ $('settings-form').addEventListener('submit', async (e) => {
       password: $('set-obs-password').value,
     });
     deck = data.deck;
+    const remoteChanged = $('set-remote-enabled').checked !== !!deck.remote?.enabled
+      || $('set-remote-url').value.trim() !== (deck.remote?.url || '') || $('set-remote-password').value !== '';
+    if (remoteChanged) {
+      const r = await api('PUT', '/api/admin/deck/remote', {
+        enabled: $('set-remote-enabled').checked,
+        url: $('set-remote-url').value,
+        password: $('set-remote-password').value,
+      });
+      deck = r.deck;
+      options = null; // listes (commandes, chronos…) à recharger depuis le bon bot
+      if (r.test && !r.test.ok) { $('set-remote-status').textContent = `❌ ${r.test.error}`; toast(r.test.error); return; }
+    }
     $('settings').close();
     render();
     toast('Réglages enregistrés.', true);

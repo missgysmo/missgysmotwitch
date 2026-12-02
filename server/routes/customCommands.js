@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 const { isPlayable, commandPayload } = require('../customCommandsService');
+const { SOUND_LIBRARY, SOUND_LIBRARY_DIR } = require('../lib/soundLibrary');
 
 const MAX_COMMANDS = 100;
 const COMMAND_RE = /^!\S{1,20}$/;
@@ -72,6 +73,37 @@ function createCustomCommandsRouter({ store, requireAdmin, broadcast, broadcastT
     const fields = sanitizeCommandFields({ ...req.body, command }, fallback);
     const newCommand = { id: crypto.randomBytes(8).toString('hex'), media: null, ...fields };
 
+    settings.customCommands.push(newCommand);
+    store.setSettings(settings);
+    broadcast({ type: 'settings', settings });
+    res.json(newCommand);
+  });
+
+  // Bibliothèque de sons intégrée : liste + création d'une commande avec le son déjà attaché.
+  router.get('/api/admin/sound-library', requireAdmin, (req, res) => {
+    const settings = store.getSettings();
+    res.json(SOUND_LIBRARY.map((s) => ({ ...s, url: `/sound-library/${s.id}.wav`, added: settings.customCommands.some((c) => c.command === s.command) })));
+  });
+
+  router.post('/api/admin/sound-library/:soundId', requireAdmin, (req, res) => {
+    const sound = SOUND_LIBRARY.find((s) => s.id === req.params.soundId);
+    if (!sound) return res.status(404).json({ error: 'son introuvable' });
+    const settings = store.getSettings();
+    if (settings.customCommands.length >= MAX_COMMANDS) return res.status(400).json({ error: `Maximum ${MAX_COMMANDS} commandes.` });
+    if (commandWordTaken(settings, sound.command, null)) return res.status(400).json({ error: `${sound.command} existe déjà.` });
+
+    const id = crypto.randomBytes(8).toString('hex');
+    const filename = `cmd-${id}-${Date.now()}.wav`;
+    try {
+      // readFile + writeFile (plutôt que copyFile) : fonctionne aussi depuis l'archive de l'appli de bureau
+      fs.writeFileSync(path.join(mediaDir, filename), fs.readFileSync(path.join(SOUND_LIBRARY_DIR, `${sound.id}.wav`)));
+    } catch (err) {
+      return res.status(500).json({ error: `Impossible de copier le son : ${err.message}` });
+    }
+    const newCommand = {
+      id, media: filename, label: sound.label, command: sound.command, enabled: true, followersAllowed: true,
+      type: 'sound', cooldownSeconds: 10, volume: 100,
+    };
     settings.customCommands.push(newCommand);
     store.setSettings(settings);
     broadcast({ type: 'settings', settings });

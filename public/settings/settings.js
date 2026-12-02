@@ -2599,6 +2599,44 @@ function renderCommandsListPreview(commands, tamagotchi) {
   `).join('');
 }
 
+// ---------- Bibliothèque de sons intégrée ----------
+let soundLibraryAudio = null;
+async function loadSoundLibrary() {
+  const el = document.getElementById('sound-library');
+  if (!el) return;
+  const res = await fetch('/api/admin/sound-library');
+  if (!res.ok) return;
+  const list = await res.json();
+  el.innerHTML = list.map((s) => `
+    <div class="sound-lib-item">
+      <button type="button" class="sound-lib-play" data-url="${s.url}" title="Écouter">▶</button>
+      <span class="sound-lib-name">${s.icon} ${escapeHtmlPanel(s.label)}<small>${escapeHtmlPanel(s.command)}</small></span>
+      ${s.added
+        ? '<span class="sound-lib-added">✅ Ajouté</span>'
+        : `<button type="button" class="sound-lib-add" data-id="${s.id}">➕ Ajouter</button>`}
+    </div>`).join('');
+}
+document.getElementById('sound-library')?.addEventListener('click', async (e) => {
+  const play = e.target.closest('.sound-lib-play');
+  if (play) {
+    soundLibraryAudio?.pause();
+    soundLibraryAudio = new Audio(play.dataset.url);
+    soundLibraryAudio.play().catch(() => {});
+    return;
+  }
+  const addBtn = e.target.closest('.sound-lib-add');
+  if (!addBtn) return;
+  addBtn.disabled = true;
+  const res = await fetch(`/api/admin/sound-library/${addBtn.dataset.id}`, { method: 'POST' });
+  const body = await res.json().catch(() => ({}));
+  const statusEl = document.getElementById('cc-create-status');
+  statusEl.hidden = false;
+  statusEl.textContent = res.ok ? `${body.command} ajoutée ✅ — tape-la dans le chat ou ajoute-la à ton Stream Deck.` : `Échec : ${body.error || 'erreur'}`;
+  await loadSettings();
+  await loadSoundLibrary();
+});
+loadSoundLibrary();
+
 // Modèles de réactions : crée la commande toute prête et déjà activée.
 document.getElementById('cc-reaction-templates')?.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-rx]');
@@ -2658,6 +2696,7 @@ document.getElementById('cc-list')?.addEventListener('click', async (e) => {
     if (!confirm('Supprimer cette commande ?')) return;
     await fetch(`/api/admin/custom-commands/${id}`, { method: 'DELETE' });
     await loadSettings();
+    loadSoundLibrary();
   } else if (e.target.classList.contains('cc-test-btn')) {
     e.target.disabled = true;
     try {

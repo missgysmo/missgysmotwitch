@@ -31,6 +31,7 @@
     <header class="topbar">
       <nav id="pages" class="pages"></nav>
       <div class="topbar-actions">
+        <span id="remote-pill" class="obs-pill" hidden>En ligne</span>
         <span id="obs-pill" class="obs-pill" title="Connexion à OBS">OBS</span>
         <button type="button" id="edit-toggle" class="icon-btn" title="Modifier les boutons">✏️</button>
         <button type="button" id="settings-open" class="icon-btn" title="Réglages">⚙️</button>
@@ -105,6 +106,13 @@
       <ul id="set-urls" class="urls"></ul>
       <p class="hint">Astuce : dans le menu du navigateur, « Ajouter à l'écran d'accueil » pour l'ouvrir comme une appli. Si la page ne charge pas, autorise Node.js / l'appli dans le pare-feu Windows (réseau privé).</p>
       <p id="set-window-row"><button type="button" id="set-open-window">🪟 Ouvrir dans une petite fenêtre</button></p>
+
+      <h3>🌐 Bot en ligne (celui qu'affiche OBS)</h3>
+      <p class="hint">Si ton overlay OBS vient de ta version en ligne (adresse en <b>…railway.app</b>), coche ceci : les boutons <b>Bot</b> (sons, réactions, mascotte, graffiti, chronos…) y seront envoyés, avec ses commandes à elle. Les boutons OBS, chat et PC restent sur ce PC.</p>
+      <label class="check"><input type="checkbox" id="set-remote-enabled" /> Envoyer les boutons Bot au bot en ligne</label>
+      <label>Adresse <input type="url" id="set-remote-url" placeholder="https://ton-bot.up.railway.app" autocomplete="off" /></label>
+      <label>Mot de passe du dashboard en ligne <input type="password" id="set-remote-password" autocomplete="off" /></label>
+      <p id="set-remote-status" class="hint"></p>
 
       <h3>🎬 Connexion à OBS</h3>
       <p class="hint">Dans OBS : <b>Outils → Paramètres du serveur WebSocket</b> → coche « Activer le serveur WebSocket », puis « Afficher les infos de connexion » pour le port et le mot de passe.</p>
