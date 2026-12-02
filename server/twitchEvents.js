@@ -224,7 +224,8 @@ async function sendShoutout({ clientId, clientSecret, broadcasterId, targetId })
 
 // Crée une récompense à points de chaîne (pour débloquer un avatar saisonnier). Nécessite le
 // scope channel:manage:redemptions. is_enabled: true par défaut, visible immédiatement dans le chat.
-async function createCustomReward({ clientId, clientSecret, broadcasterId, title, cost }) {
+// extra : champs Twitch facultatifs (prompt, background_color, is_enabled…), ajoutés tels quels.
+async function createCustomReward({ clientId, clientSecret, broadcasterId, title, cost, extra = {} }) {
   const res = await withFreshToken({ clientId, clientSecret }, (accessToken) => fetch(
     `https://api.twitch.tv/helix/channel_points/custom_rewards?broadcaster_id=${broadcasterId}`,
     {
@@ -233,7 +234,7 @@ async function createCustomReward({ clientId, clientSecret, broadcasterId, title
       // skip_request_queue: false — l'échange arrive "en attente" et c'est le bot qui le valide
       // (FULFILLED) ou le rembourse (CANCELED) aussitôt, selon que le viewer avait déjà l'avatar.
       // Twitch ne permet de rembourser que les échanges encore en attente.
-      body: JSON.stringify({ title, cost, is_enabled: true, should_redemptions_skip_request_queue: false }),
+      body: JSON.stringify({ title, cost, is_enabled: true, should_redemptions_skip_request_queue: false, ...extra }),
     },
   ));
   if (!res.ok) throw new Error(`createCustomReward failed: ${res.status} ${await res.text()}`);

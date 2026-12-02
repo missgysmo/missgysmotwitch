@@ -338,7 +338,19 @@ function sanitizeTamagotchiConfig(input, fallback) {
     })),
     needsSpeed: clamp(input?.needsSpeed, 0, 5, fallback.needsSpeed),
     growthSpeed: clamp(input?.growthSpeed, 0, 20, fallback.growthSpeed),
+    onlyWhenLive: typeof input?.onlyWhenLive === 'boolean' ? input.onlyWhenLive : fallback.onlyWhenLive,
     chatReplies: typeof input?.chatReplies === 'boolean' ? input.chatReplies : fallback.chatReplies,
+    rewards: {
+      enabled: typeof input?.rewards?.enabled === 'boolean' ? input.rewards.enabled : fallback.rewards.enabled,
+      actions: Object.fromEntries(TAMAGOTCHI_ACTION_IDS.map((id) => {
+        const i = input?.rewards?.actions?.[id];
+        const f = fallback.rewards.actions[id];
+        return [id, {
+          enabled: typeof i?.enabled === 'boolean' ? i.enabled : f.enabled,
+          cost: Number.isFinite(i?.cost) ? Math.min(1000000, Math.max(1, Math.round(i.cost))) : f.cost,
+        }];
+      })),
+    },
     statusCommand: typeof input?.statusCommand === 'string' && (input.statusCommand.trim() === '' || /^!\S{1,20}$/.test(input.statusCommand.trim()))
       ? input.statusCommand.trim().toLowerCase() : fallback.statusCommand,
     size: clamp(input?.size, 24, 300, fallback.size),

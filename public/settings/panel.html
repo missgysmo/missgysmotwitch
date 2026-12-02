@@ -456,6 +456,10 @@
         </label>
         <label>Vitesse des besoins (faim, fatigue, saleté) <input type="number" id="tamagotchi-needsspeed" min="0" max="5" step="0.1" /></label>
         <p class="hint">1 = normal : il faut le nourrir environ toutes les 45 min à 1 h. 0,5 = deux fois plus lent, 2 = deux fois plus vite, 0 = pas de besoins.</p>
+        <label>
+          <input type="checkbox" id="tamagotchi-onlywhenlive" />
+          Seulement pendant mes lives (hors live, elle ne grandit pas, n'a pas faim… elle reste figée)
+        </label>
         <label>Vitesse de croissance <input type="number" id="tamagotchi-growthspeed" min="0" max="20" step="0.1" /></label>
         <p class="hint">1 = normal : éclosion en ~30 min, bébé ~3 h 30, enfant ~8 h, ado ~13 h de live avant l'âge adulte (s'il va bien). Les follow/sub/cheer/raid le font grandir plus vite.</p>
         <label>Perte de bonheur (points/minute) <input type="number" id="tamagotchi-decay" min="0" max="20" step="0.5" /></label>
@@ -479,6 +483,27 @@
         <label>Sub <select id="tamagotchi-reaction-subscribe"></select></label>
         <label>Cheer <select id="tamagotchi-reaction-cheer"></select></label>
         <label>Raid <select id="tamagotchi-reaction-raid"></select></label>
+
+        <h3>🪙 Points de chaîne</h3>
+        <p class="hint">Les viewers s'occupent de la mascotte avec leurs points de chaîne. Les récompenses sont créées sur Twitch,
+          mais <b>visibles seulement quand la mascotte est activée ET à l'antenne dans OBS</b> (source de l'overlay avec la mascotte dans la scène en cours).
+          Si elle ne peut pas faire l'action (elle dort, c'est un œuf, elle n'a plus faim…), les points sont <b>remboursés</b>.
+          Pour n'utiliser que les points, décoche les commandes de chat plus bas.</p>
+        <label><input type="checkbox" id="tama-rewards-enabled" /> Utiliser les points de chaîne</label>
+        <div class="tama-rewards" id="tama-rewards">
+          <div class="tama-reward-row"><label><input type="checkbox" id="tama-reward-feed-enabled" /> 🍖 Nourrir</label><label>Prix <input type="number" id="tama-reward-feed-cost" min="1" step="1" /> points</label></div>
+          <div class="tama-reward-row"><label><input type="checkbox" id="tama-reward-pet-enabled" /> 💜 Caresser</label><label>Prix <input type="number" id="tama-reward-pet-cost" min="1" step="1" /> points</label></div>
+          <div class="tama-reward-row"><label><input type="checkbox" id="tama-reward-play-enabled" /> ⭐ Jouer</label><label>Prix <input type="number" id="tama-reward-play-cost" min="1" step="1" /> points</label></div>
+          <div class="tama-reward-row"><label><input type="checkbox" id="tama-reward-wash-enabled" /> 🫧 Laver</label><label>Prix <input type="number" id="tama-reward-wash-cost" min="1" step="1" /> points</label></div>
+          <div class="tama-reward-row"><label><input type="checkbox" id="tama-reward-sleep-enabled" /> 💤 Coucher / réveiller</label><label>Prix <input type="number" id="tama-reward-sleep-cost" min="1" step="1" /> points</label></div>
+          <div class="tama-reward-row"><label><input type="checkbox" id="tama-reward-heal-enabled" /> 💊 Soigner</label><label>Prix <input type="number" id="tama-reward-heal-cost" min="1" step="1" /> points</label></div>
+        </div>
+        <p class="hint" id="tama-rewards-status"></p>
+
+        <h3>📊 Récap des points de chaîne</h3>
+        <p class="hint">Qui s'occupe de la mascotte avec ses points : nombre d'échanges par action, points dépensés, échanges remboursés (action impossible à ce moment-là).</p>
+        <div id="tama-stats" class="tama-stats"><p class="hint">Chargement…</p></div>
+        <button type="button" id="tama-stats-reset" class="tama-reset">🧹 Remettre le récap à zéro</button>
 
         <h3>Actions des followers via le chat</h3>
         <p class="hint">Les followers peuvent taper ces commandes dans le chat pour s'occuper de la mascotte (vérifié comme pour les avatars/le graffiti). Le pseudo de la personne s'affiche dans sa bulle.</p>

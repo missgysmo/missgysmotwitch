@@ -107,6 +107,8 @@ const tamagotchiFields = {
   showName: document.getElementById('tamagotchi-showname'),
   needsSpeed: document.getElementById('tamagotchi-needsspeed'),
   growthSpeed: document.getElementById('tamagotchi-growthspeed'),
+  onlyWhenLive: document.getElementById('tamagotchi-onlywhenlive'),
+  rewardsEnabled: document.getElementById('tama-rewards-enabled'),
   chatReplies: document.getElementById('tamagotchi-chatreplies'),
   statusCommand: document.getElementById('tamagotchi-statuscommand'),
   species: document.getElementById('tamagotchi-species'),
@@ -213,6 +215,7 @@ function renderTamaLive(st) {
   if (!st || !tamaLiveEls.title) return;
   tamaLiveEls.title.textContent = `${st.stage === 'egg' ? '🥚' : '🐾'} ${st.name} — ${st.stageLabel}`;
   const flags = [st.asleep && '💤 dort', st.sick && '🤒 malade', st.poops && '💩'.repeat(st.poops)].filter(Boolean);
+  if (st.paused) flags.unshift('⏸️ en pause (pas en live)');
   tamaLiveEls.flags.textContent = flags.length ? ' · ' + flags.join(' · ') : '';
   const bar = (label, v) => `<div class="tama-live-bar"><span>${label}</span><span class="tama-live-track ${v < 25 ? 'low' : v < 55 ? 'mid' : ''}"><i style="width:${v}%"></i></span><span>${v}%</span></div>`;
   const growth = bar(st.nextStageLabel ? `🌱 Vers « ${st.nextStageLabel} »` : '🌟 Adulte', Math.round(st.progress * 100));
@@ -223,7 +226,16 @@ function renderTamaLive(st) {
 async function refreshTamaLive() {
   try {
     const res = await fetch('/api/admin/tamagotchi');
-    if (res.ok) renderTamaLive((await res.json()).state);
+    if (!res.ok) return;
+    const data = await res.json();
+    renderTamaLive(data.state);
+    const r = data.rewards;
+    const el = document.getElementById('tama-rewards-status');
+    if (el && r) {
+      el.textContent = !tamagotchiFields.rewardsEnabled.checked
+        ? 'Points de chaîne désactivés.'
+        : `${r.created} récompense(s) sur Twitch — ${r.visible ? `👁️ ${r.visible} visible(s) par les viewers` : '🙈 masquées'} — mascotte ${r.onScreen ? 'à l\'antenne dans OBS ✅' : 'pas à l\'antenne'}${r.error ? ` — ⚠️ ${r.error}` : ''}`;
+    }
   } catch { /* bot injoignable : on réessaiera */ }
 }
 document.getElementById('tama-live-actions')?.addEventListener('click', async (e) => {
@@ -242,9 +254,56 @@ document.getElementById('tama-reset')?.addEventListener('click', async () => {
   if (data.state) renderTamaLive(data.state);
   tamaLiveEls.msg.textContent = '🥚 Nouvel œuf !';
 });
+// ---------- Récap des points de chaîne de la mascotte ----------
+const TAMA_ACTION_ICONS = { feed: '🍖', pet: '💜', play: '⭐', wash: '🫧', sleep: '💤', heal: '💊' };
+async function refreshTamaStats() {
+  const el = document.getElementById('tama-stats');
+  if (!el) return;
+  try {
+    const res = await fetch('/api/admin/tamagotchi/stats');
+    if (!res.ok) return;
+    const { since, users, totals } = await res.json();
+    if (!users.length) {
+      el.innerHTML = '<p class="hint">Personne n\'a encore utilisé ses points pour la mascotte.</p>';
+      return;
+    }
+    const actionCells = (a) => Object.keys(TAMA_ACTION_ICONS).map((k) => `<td class="num">${a[k] || ''}</td>`).join('');
+    const sinceTxt = since ? new Date(since).toLocaleDateString('fr-FR') : '';
+    el.innerHTML = `
+      <div class="tama-stats-totals">
+        <span><b>${totals.uses}</b> échange(s)</span>
+        <span><b>${totals.spent.toLocaleString('fr-FR')}</b> points dépensés</span>
+        <span><b>${totals.refunded}</b> remboursé(s)</span>
+        <span><b>${users.length}</b> viewer(s)</span>
+        ${sinceTxt ? `<span class="hint">depuis le ${sinceTxt}</span>` : ''}
+      </div>
+      <div class="tama-stats-scroll"><table class="tama-stats-table">
+        <thead><tr><th>#</th><th>Viewer</th><th class="num">Total</th>${Object.values(TAMA_ACTION_ICONS).map((i) => `<th class="num">${i}</th>`).join('')}<th class="num">Points</th><th class="num">Remb.</th><th>Dernière fois</th></tr></thead>
+        <tbody>${users.map((u, i) => `<tr>
+          <td>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
+          <td>${escapeHtmlPanel(u.name || u.login)}</td>
+          <td class="num"><b>${u.uses}</b></td>${actionCells(u.actions)}
+          <td class="num">${u.spent.toLocaleString('fr-FR')}</td>
+          <td class="num">${u.refunded || ''}</td>
+          <td>${u.last ? new Date(u.last).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</td>
+        </tr>`).join('')}</tbody>
+        <tfoot><tr><td></td><td>Total</td><td class="num"><b>${totals.uses}</b></td>${actionCells(totals.actions)}<td class="num">${totals.spent.toLocaleString('fr-FR')}</td><td class="num">${totals.refunded || ''}</td><td></td></tr></tfoot>
+      </table></div>`;
+  } catch { /* bot injoignable : on réessaiera */ }
+}
+document.getElementById('tama-stats-reset')?.addEventListener('click', async () => {
+  if (!confirm('Remettre le récap des points de chaîne à zéro ?')) return;
+  await fetch('/api/admin/tamagotchi/stats/reset', { method: 'POST' });
+  refreshTamaStats();
+});
+
+let tamaStatsTick = 0;
 setInterval(() => {
-  if (!document.querySelector('[data-nav-panel="tamagotchi"]')?.hidden) refreshTamaLive();
+  if (document.querySelector('[data-nav-panel="tamagotchi"]')?.hidden) return;
+  refreshTamaLive();
+  if (tamaStatsTick++ % 5 === 0) refreshTamaStats(); // toutes les 15 s
 }, 3000);
+refreshTamaStats();
 refreshTamaLive();
 
 const SOCIAL_PLATFORM_KEYS = ['twitter', 'discord', 'instagram', 'tiktok', 'youtube'];
@@ -1474,6 +1533,13 @@ async function loadSettings() {
   tamagotchiFields.showName.checked = s.tamagotchi.showName;
   tamagotchiFields.needsSpeed.value = s.tamagotchi.needsSpeed;
   tamagotchiFields.growthSpeed.value = s.tamagotchi.growthSpeed;
+  tamagotchiFields.onlyWhenLive.checked = s.tamagotchi.onlyWhenLive !== false;
+  tamagotchiFields.rewardsEnabled.checked = !!s.tamagotchi.rewards?.enabled;
+  for (const id of TAMAGOTCHI_ACTION_IDS) {
+    const r = s.tamagotchi.rewards?.actions?.[id];
+    document.getElementById(`tama-reward-${id}-enabled`).checked = r?.enabled !== false;
+    document.getElementById(`tama-reward-${id}-cost`).value = r?.cost ?? 100;
+  }
   tamagotchiFields.chatReplies.checked = s.tamagotchi.chatReplies;
   tamagotchiFields.statusCommand.value = s.tamagotchi.statusCommand;
   for (const st of TAMAGOTCHI_STAGE_IDS) {
@@ -1716,6 +1782,14 @@ async function saveSettings() {
       showName: tamagotchiFields.showName.checked,
       needsSpeed: Number(tamagotchiFields.needsSpeed.value),
       growthSpeed: Number(tamagotchiFields.growthSpeed.value),
+      onlyWhenLive: tamagotchiFields.onlyWhenLive.checked,
+      rewards: {
+        enabled: tamagotchiFields.rewardsEnabled.checked,
+        actions: Object.fromEntries(TAMAGOTCHI_ACTION_IDS.map((id) => [id, {
+          enabled: document.getElementById(`tama-reward-${id}-enabled`).checked,
+          cost: Number(document.getElementById(`tama-reward-${id}-cost`).value),
+        }])),
+      },
       chatReplies: tamagotchiFields.chatReplies.checked,
       statusCommand: tamagotchiFields.statusCommand.value,
       stageSpecies: Object.fromEntries(TAMAGOTCHI_STAGE_IDS.map((st) => [st, document.getElementById(`tamagotchi-stage-${st}`).value])),

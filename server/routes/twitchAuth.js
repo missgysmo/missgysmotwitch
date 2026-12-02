@@ -8,7 +8,7 @@ const RECENT_ACTIVITY_MAX = 40;
 // startEventSub() réutilise follower.ensureBroadcasterId() au lieu de refaire son propre lookup —
 // avant cette extraction, une variable locale masquait par erreur le cache partagé du broadcasterId,
 // causant un appel Twitch redondant à chaque tout premier check de follower après le démarrage.
-function createTwitchAuthRouter({ store, broadcast, follower, tamagotchi, botHealth, logError, speciesCatalog, onRaid, CHANNEL, CLIENT_ID, CLIENT_SECRET, REDIRECT_URI }) {
+function createTwitchAuthRouter({ store, broadcast, follower, tamagotchi, tamagotchiRewards, botHealth, logError, speciesCatalog, onRaid, CHANNEL, CLIENT_ID, CLIENT_SECRET, REDIRECT_URI }) {
   const router = express.Router();
   const recentActivity = []; // { kind, displayName, login, extra, ts } — remis à zéro à chaque redémarrage
 
@@ -236,7 +236,11 @@ function createTwitchAuthRouter({ store, broadcast, follower, tamagotchi, botHea
             recentResubs.set(login, Date.now());
           }
           if (type === 'channel.channel_points_custom_reward_redemption.add') {
-            handleRewardRedemption(event).catch((err) => logError('avatar-reward', err));
+            // Récompense de la mascotte d'abord ; sinon, peut-être un avatar à débloquer.
+            (async () => {
+              if (await tamagotchiRewards?.handleRedemption(event)) return;
+              await handleRewardRedemption(event);
+            })().catch((err) => logError('reward-redemption', err));
             return;
           }
           broadcast({ type: 'event', eventType: type, event, cast: follower.buildCast() });

@@ -44,9 +44,34 @@ function migrate(saved) {
 
 function stageIndex(stage) { return Math.max(0, STAGE_IDS.indexOf(stage)); }
 
-function createTamagotchiService({ store, broadcast, twitchEvents, follower, CLIENT_ID, CLIENT_SECRET, logError, tickMs = 60 * 1000, random = Math.random }) {
+function createTamagotchiService({
+  store, broadcast, twitchEvents, follower, CLIENT_ID, CLIENT_SECRET, logError,
+  tickMs = 60 * 1000, random = Math.random, isLive: isLiveOverride = null, liveCheckMs = 60 * 1000,
+}) {
   let s = migrate(store.getTamagotchiState());
   const cfg = () => store.getSettings().tamagotchi;
+
+  // ---------- En live ? (le temps de la mascotte ne passe que pendant les lives, si onlyWhenLive) ----------
+  let live = false;
+  async function refreshLive() {
+    if (isLiveOverride) return;
+    try {
+      if (!store.getTokens()) { live = false; return; }
+      const broadcasterId = await follower.ensureBroadcasterId();
+      if (!broadcasterId) return;
+      const wasLive = live;
+      live = !!(await twitchEvents.getStream({ clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, broadcasterId }));
+      if (wasLive !== live) emit();
+    } catch (err) {
+      logError?.('tamagotchi-live', err); // on garde l'état précédent
+    }
+  }
+  const liveTimer = isLiveOverride ? null : setInterval(refreshLive, liveCheckMs);
+  liveTimer?.unref?.();
+  if (!isLiveOverride && twitchEvents?.getStream) setTimeout(refreshLive, 3000).unref?.();
+  const isLive = () => (isLiveOverride ? !!isLiveOverride() : live);
+  // En pause = hors live (si réglé ainsi) : ni besoins, ni croissance.
+  const paused = () => cfg().onlyWhenLive !== false && !isLive();
 
   // ---------- Sauvegarde (regroupée : le chat peut écrire plusieurs fois par seconde) ----------
   let saveTimer = null;
@@ -84,6 +109,7 @@ function createTamagotchiService({ store, broadcast, twitchEvents, follower, CLI
       poops: s.poops, sick: s.sick, asleep: s.asleep,
       mood: wellbeing(),
       bornAt: s.bornAt,
+      paused: paused(),
     };
   }
 
@@ -103,7 +129,7 @@ function createTamagotchiService({ store, broadcast, twitchEvents, follower, CLI
 
   // ---------- Croissance ----------
   function addXp(amount) {
-    if (amount <= 0) return;
+    if (amount <= 0 || paused()) return;
     const before = stageIndex(s.stage);
     s.xp += amount * cfg().growthSpeed;
     let i = before;
@@ -125,7 +151,7 @@ function createTamagotchiService({ store, broadcast, twitchEvents, follower, CLI
   // ---------- Le temps qui passe (1 fois par minute) ----------
   function tick() {
     const t = cfg();
-    if (!t.enabled) return;
+    if (!t.enabled || paused()) return;
     const sp = t.needsSpeed;
 
     if (s.stage === 'egg') { // l'œuf n'a pas de besoins : il se réchauffe tout seul
@@ -320,7 +346,8 @@ function createTamagotchiService({ store, broadcast, twitchEvents, follower, CLI
     broadcastReaction,
     handleChatMessage,
     handleTwitchEvent,
-    stop() { clearInterval(tickTimer); clearInterval(cleanupTimer); clearTimeout(saveTimer); },
+    isLive,
+    stop() { clearInterval(tickTimer); clearInterval(cleanupTimer); clearTimeout(saveTimer); if (liveTimer) clearInterval(liveTimer); },
   };
 }
 

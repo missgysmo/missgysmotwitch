@@ -1819,6 +1819,23 @@ function showEvent(eventType, event, cast) {
 
 const PREVIEW_MODE = new URLSearchParams(location.search).get('preview') === '1';
 
+// ---------- Présence : les récompenses à points de la mascotte ne sont visibles que quand elle est à l'écran ----------
+// OBS prévient la page quand sa source passe à l'antenne ou en sort (obsSourceActiveChanged). Il ne donne pas
+// l'état de départ : on suppose la source à l'antenne jusqu'au premier événement.
+const IS_OBS = typeof window.obsstudio !== 'undefined';
+let obsSourceActive = true;
+let overlaySocket = null;
+function sendPresence() {
+  if (!overlaySocket || overlaySocket.readyState !== WebSocket.OPEN) return;
+  overlaySocket.send(JSON.stringify({
+    type: 'overlay-presence',
+    obs: IS_OBS,
+    mascot: moduleEnabled('tamagotchi') && !PREVIEW_MODE,
+    active: IS_OBS ? obsSourceActive : document.visibilityState === 'visible',
+  }));
+}
+window.addEventListener('obsSourceActiveChanged', (e) => { obsSourceActive = !!e.detail?.active; sendPresence(); });
+
 function connect() {
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(`${protocol}://${location.host}/ws${PREVIEW_MODE ? '?preview=1' : ''}`);
@@ -1869,6 +1886,8 @@ function connect() {
     if (data.type === 'custom-command') playCustomCommand(data);
   };
 
+  overlaySocket = ws;
+  ws.onopen = sendPresence;
   ws.onclose = () => setTimeout(connect, 3000);
   ws.onerror = () => ws.close();
 }

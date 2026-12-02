@@ -208,6 +208,22 @@ form {
 .tama-live-actions button:hover { border-color: #8a6bd1; background: #2a2440; }
 .tama-reset { margin-top: 0.3rem; color: #ff8a8a; border-color: #4a2a2a; background: transparent; font-size: 0.8rem; }
 .tama-reset:hover { background: #2a1a1a; }
+.tama-rewards { display: grid; gap: 0.35rem; margin: 0.4rem 0 0.3rem; }
+.tama-reward-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.35rem 0.6rem; border: 1px solid #2a2a35; border-radius: 8px; background: #14141a; }
+.tama-reward-row label { margin: 0 !important; display: flex !important; flex-direction: row !important; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.tama-reward-row input[type=number] { width: 90px !important; margin: 0 !important; }
+
+.tama-stats { margin: 0.4rem 0 0.5rem; }
+.tama-stats-totals { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: baseline; margin-bottom: 0.5rem; font-size: 0.9rem; }
+.tama-stats-totals b { color: #c9a2ff; font-size: 1.05rem; }
+.tama-stats-scroll { overflow-x: auto; border: 1px solid #2a2a35; border-radius: 8px; }
+.tama-stats-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space: nowrap; }
+.tama-stats-table th, .tama-stats-table td { padding: 0.4rem 0.55rem; text-align: left; border-bottom: 1px solid #22222c; }
+.tama-stats-table th { background: #1b1630; color: #cfcfe0; font-weight: 600; position: sticky; top: 0; }
+.tama-stats-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tama-stats-table tbody tr:hover { background: #1a1a24; }
+.tama-stats-table tfoot td { border-bottom: none; background: #16141f; font-weight: 600; }
+
 .tama-stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem; margin-bottom: 0.8rem; }
 @media (max-width: 600px) { .tama-live-bar { grid-template-columns: 8rem 1fr 2.6rem; } }
 

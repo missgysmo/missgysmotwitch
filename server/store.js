@@ -8,6 +8,10 @@ const SETTINGS_PATH = path.join(DATA_DIR, 'settings.json');
 const CANVAS_PATH = path.join(DATA_DIR, 'canvas.json');
 const PEOPLE_PATH = path.join(DATA_DIR, 'people.json');
 const TAMAGOTCHI_PATH = path.join(DATA_DIR, 'tamagotchi.json');
+// Récompenses à points de chaîne de la mascotte créées sur Twitch : action -> { rewardId, title, cost, isEnabled }
+const TAMAGOTCHI_REWARDS_PATH = path.join(DATA_DIR, 'tamagotchiRewards.json');
+// Récap des échanges de points de la mascotte : qui, quoi, combien de fois, points dépensés/remboursés
+const TAMAGOTCHI_STATS_PATH = path.join(DATA_DIR, 'tamagotchiStats.json');
 const VIEWER_NOTES_PATH = path.join(DATA_DIR, 'viewerNotes.json');
 const SPOTIFY_TOKENS_PATH = path.join(DATA_DIR, 'spotifyTokens.json');
 const STREAMLABS_TOKEN_PATH = path.join(DATA_DIR, 'streamlabsToken.json');
@@ -224,9 +228,23 @@ const DEFAULT_SETTINGS = {
     needsSpeed: 1,
     // vitesse de croissance œuf → adulte ; 1 = normal (environ 25 h de live jusqu'à l'âge adulte)
     growthSpeed: 1,
+    // le temps de la mascotte (besoins + croissance) ne passe que pendant les lives Twitch
+    onlyWhenLive: true,
     // la mascotte parle dans le chat (éclosion, évolution, maladie, réponse à la commande d'état)
     chatReplies: true,
     statusCommand: '!mascotte',
+    // Récompenses à points de chaîne (visibles seulement quand la mascotte est activée ET à l'écran dans OBS)
+    rewards: {
+      enabled: false,
+      actions: {
+        feed: { enabled: true, cost: 100 },
+        pet: { enabled: true, cost: 50 },
+        play: { enabled: true, cost: 100 },
+        wash: { enabled: true, cost: 150 },
+        sleep: { enabled: true, cost: 200 },
+        heal: { enabled: true, cost: 300 },
+      },
+    },
     size: 96,
     showBar: true,
     decayPerMinute: 1,
@@ -504,6 +522,22 @@ function unlockAvatarForUser(login, speciesId) {
 }
 
 // Humeur du mascotte (0-100), persiste entre les redémarrages du serveur
+function getTamagotchiRewards() {
+  return readJson(TAMAGOTCHI_REWARDS_PATH, {});
+}
+
+function setTamagotchiRewards(map) {
+  writeJson(TAMAGOTCHI_REWARDS_PATH, map);
+}
+
+function getTamagotchiStats() {
+  return readJson(TAMAGOTCHI_STATS_PATH, { since: Date.now(), users: {} });
+}
+
+function setTamagotchiStats(stats) {
+  writeJson(TAMAGOTCHI_STATS_PATH, stats);
+}
+
 function getTamagotchiState() {
   return readJson(TAMAGOTCHI_PATH, { mood: 70, updatedAt: Date.now() });
 }
@@ -699,6 +733,13 @@ function getSettings() {
       ...(saved.tamagotchi || {}),
       position: { ...DEFAULT_SETTINGS.tamagotchi.position, ...(saved.tamagotchi?.position || {}) },
       stageSpecies: { ...DEFAULT_SETTINGS.tamagotchi.stageSpecies, ...(saved.tamagotchi?.stageSpecies || {}) },
+      rewards: {
+        ...DEFAULT_SETTINGS.tamagotchi.rewards,
+        ...(saved.tamagotchi?.rewards || {}),
+        actions: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.tamagotchi.rewards.actions).map(([id, d]) => [
+          id, { ...d, ...(saved.tamagotchi?.rewards?.actions?.[id] || {}) },
+        ])),
+      },
       eventReactions: { ...DEFAULT_SETTINGS.tamagotchi.eventReactions, ...(saved.tamagotchi?.eventReactions || {}) },
       chatActions: {
         pet: { ...DEFAULT_SETTINGS.tamagotchi.chatActions.pet, ...(saved.tamagotchi?.chatActions?.pet || {}) },
@@ -793,6 +834,10 @@ module.exports = {
   getUnlockedAvatars,
   unlockAvatarForUser,
   getTamagotchiState,
+  getTamagotchiRewards,
+  getTamagotchiStats,
+  setTamagotchiStats,
+  setTamagotchiRewards,
   setTamagotchiState,
   getViewerNotes,
   setViewerNote,

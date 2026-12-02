@@ -16,6 +16,7 @@ const { createFollowerService } = require('./followerService');
 const { createUnfollowService } = require('./unfollowService');
 const { createTamagotchiService } = require('./tamagotchiService');
 const { createTamagotchiRouter } = require('./routes/tamagotchi');
+const { createTamagotchiRewards } = require('./tamagotchiRewards');
 const { createCustomCommandsService } = require('./customCommandsService');
 
 const { createAdminAuthRouter } = require('./routes/adminAuth');
@@ -148,6 +149,11 @@ const follower = createFollowerService({
   getTestAvatars: () => testSandbox.getTestAvatars(),
 });
 const tamagotchi = createTamagotchiService({ store, broadcast, twitchEvents, follower, CLIENT_ID, CLIENT_SECRET, logError: logger.logError });
+// Mascotte « à l'écran » = au moins une source OBS de l'overlay qui la montre est à l'antenne (signalé par l'overlay).
+const isMascotOnScreen = () => [...overlayClients].some((c) => c.tamaOnScreen);
+const tamagotchiRewards = createTamagotchiRewards({
+  store, tamagotchi, twitchEvents, follower, CLIENT_ID, CLIENT_SECRET, logError: logger.logError, isMascotOnScreen,
+});
 const customCommands = createCustomCommandsService({ store, broadcast, follower });
 
 // --- Express app ---
@@ -231,7 +237,7 @@ const shoutoutService = createShoutoutService({ store, broadcast, twitchEvents, 
 app.use(createShoutoutRouter({ requireAdmin, shoutoutService, broadcastToPreview }));
 
 const { router: twitchAuthRouter, startEventSub, getRecentActivity, recordActivity, handleChatResub } = createTwitchAuthRouter({
-  store, broadcast, follower, tamagotchi, botHealth, logError: logger.logError, speciesCatalog,
+  store, broadcast, follower, tamagotchi, tamagotchiRewards, botHealth, logError: logger.logError, speciesCatalog,
   onRaid: (login) => shoutoutService.handleRaid(login),
   CHANNEL, CLIENT_ID, CLIENT_SECRET, REDIRECT_URI,
 });
@@ -262,7 +268,7 @@ app.use(createClipsRouter({ requireAdmin, clipService }));
 
 // Stream Deck (/deck/ : téléphone en Wi-Fi ou fenêtre sur le PC) : boutons OBS, bot, chat et raccourcis PC.
 const obs = createObsClient({ logError: logger.logError });
-app.use(createTamagotchiRouter({ requireAdmin, tamagotchi }));
+app.use(createTamagotchiRouter({ requireAdmin, tamagotchi, tamagotchiRewards }));
 app.use(createDeckRouter({
   store, requireAdmin, broadcast, obs, follower, twitchEvents, CLIENT_ID, CLIENT_SECRET,
   timers: { startTimer, stopTimer }, testSandbox: { triggerTestEvent, testEventTypes },
@@ -289,7 +295,23 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify({ type: 'tamagotchi', mood: tamagotchi.getMood(), state: tamagotchi.getState() }));
   ws.send(JSON.stringify({ type: 'now-playing', track: getLastNowPlayingTrack() }));
   ws.send(JSON.stringify({ type: 'donation-total', total: store.getDonationTotal() }));
-  ws.on('close', () => overlayClients.delete(ws));
+  // L'overlay signale s'il affiche la mascotte et si sa source OBS est à l'antenne (récompenses visibles ou non).
+  // Seules les vraies sources OBS comptent : un viewer qui ouvre la page dans son navigateur ne change rien.
+  ws.on('message', (raw) => {
+    if (raw.length > 512) return;
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+    if (msg?.type !== 'overlay-presence') return;
+    const onScreen = !ws.isPreview && msg.obs === true && msg.mascot === true && msg.active === true;
+    if (onScreen !== !!ws.tamaOnScreen) {
+      ws.tamaOnScreen = onScreen;
+      tamagotchiRewards.scheduleSync();
+    }
+  });
+  ws.on('close', () => {
+    overlayClients.delete(ws);
+    if (ws.tamaOnScreen) tamagotchiRewards.scheduleSync();
+  });
 });
 
 server.listen(PORT, () => {
