@@ -111,7 +111,7 @@ textarea { resize: vertical; min-height: 4.5em; }
   top: 0;
   z-index: 5;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem;
   padding: max(8px, env(safe-area-inset-top)) 12px 8px;
   background: rgba(7, 6, 13, 0.88);
@@ -120,15 +120,15 @@ textarea { resize: vertical; min-height: 4.5em; }
   border-image: linear-gradient(90deg, transparent, var(--accent), #ff2bd6, var(--accent-2), transparent) 1;
   box-shadow: 0 6px 18px rgba(177, 76, 255, .15);
 }
+/* Tous les onglets restent visibles : ils passent à la ligne quand la fenêtre est étroite */
 .pages {
   flex: 1;
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
-  overflow-x: auto;
-  scrollbar-width: none;
   padding: 3px 2px;
 }
-.pages::-webkit-scrollbar { display: none; }
 .page-tab {
   flex-shrink: 0;
   border-radius: 999px;
@@ -148,7 +148,7 @@ textarea { resize: vertical; min-height: 4.5em; }
   text-shadow: 0 0 8px rgba(255, 255, 255, .7);
 }
 .page-tab.add { border-style: dashed; }
-.topbar-actions { display: flex; align-items: center; gap: 0.35rem; }
+.topbar-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; padding-top: 3px; }
 .icon-btn { padding: 0.4rem 0.55rem; line-height: 1; }
 .icon-btn.on { border-color: var(--accent); background: rgba(177, 76, 255, .3); box-shadow: 0 0 12px rgba(177, 76, 255, .6); }
 .obs-pill {

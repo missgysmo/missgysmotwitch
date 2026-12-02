@@ -161,7 +161,6 @@ function renderPages() {
   const nav = $('pages');
   nav.innerHTML = deck.pages.map((p) => `<button type="button" class="page-tab${p.id === currentPage().id ? ' active' : ''}" data-page="${esc(p.id)}">${esc(p.name)}</button>`).join('')
     + (editing ? '<button type="button" class="page-tab add" data-page-add>＋ Page</button>' : '');
-  nav.querySelector('.page-tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 }
 
 function badgeFor(b, active) {
