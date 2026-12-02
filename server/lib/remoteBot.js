@@ -15,6 +15,14 @@ function createRemoteBot({ getConfig, timeoutMs = 8000 }) {
   let cookie = null;
   let cookieFor = '';
   let lastError = null;
+  // Après un échec de connexion, on NE réessaie PAS à chaque interrogation du deck (toutes les 1,5 s) :
+  // le bot en ligne limite les connexions (8 / 10 min) et bloquerait aussi le dashboard de la streameuse.
+  let blockedUntil = 0;
+  let blockedFor = '';
+
+  class LoginError extends Error {
+    constructor(message, retryMs) { super(message); this.retryMs = retryMs; }
+  }
 
   const cfg = () => {
     const c = getConfig() || {};
@@ -28,12 +36,12 @@ function createRemoteBot({ getConfig, timeoutMs = 8000 }) {
       body: JSON.stringify({ password: c.password }),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (res.status === 401) throw new Error('Mot de passe refusé par le bot en ligne.');
-    if (res.status === 429) throw new Error('Trop de tentatives de connexion au bot en ligne, réessaie dans quelques minutes.');
-    if (!res.ok) throw new Error(`Bot en ligne : connexion impossible (${res.status}).`);
+    if (res.status === 401) throw new LoginError('Mot de passe refusé par le bot en ligne. Corrige-le dans ⚙️ puis Enregistrer.', Infinity);
+    if (res.status === 429) throw new LoginError('Le bot en ligne bloque les connexions pendant 10 min (trop de tentatives). Le deck réessaiera tout seul après.', 10 * 60 * 1000);
+    if (!res.ok) throw new LoginError(`Bot en ligne : connexion impossible (${res.status}).`, 60 * 1000);
     const setCookie = res.headers.get('set-cookie') || '';
     const m = setCookie.match(/admin_token=([^;]+)/);
-    if (!m) throw new Error('Bot en ligne : pas de session reçue.');
+    if (!m) throw new LoginError('Bot en ligne : pas de session reçue.', 60 * 1000);
     cookie = `admin_token=${m[1]}`;
     cookieFor = `${c.url}|${c.password}`;
   }
@@ -42,10 +50,16 @@ function createRemoteBot({ getConfig, timeoutMs = 8000 }) {
   async function call(method, path, body) {
     const c = cfg();
     if (!c.enabled) throw new Error('Bot en ligne non configuré.');
+    const key = `${c.url}|${c.password}`;
+    if (blockedFor === key && Date.now() < blockedUntil) throw new Error(lastError || 'Bot en ligne : connexion en pause.');
     try {
-      if (!cookie || cookieFor !== `${c.url}|${c.password}`) await login(c);
+      if (!cookie || cookieFor !== key) await login(c);
       let res = await send(c, method, path, body);
-      if (res.status === 401) { await login(c); res = await send(c, method, path, body); }
+      if (res.status === 401) {
+        await login(c);
+        res = await send(c, method, path, body);
+        if (res.status === 401) throw new LoginError('Le bot en ligne refuse la session (même après reconnexion).', 60 * 1000);
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Bot en ligne : erreur ${res.status}`);
       lastError = null;
@@ -54,6 +68,9 @@ function createRemoteBot({ getConfig, timeoutMs = 8000 }) {
       lastError = err.name === 'TimeoutError' ? 'Bot en ligne injoignable (délai dépassé).'
         : err.message === 'fetch failed' ? 'Bot en ligne injoignable — vérifie l\'adresse (et ta connexion internet).'
           : err.message;
+      const retryMs = err instanceof LoginError ? err.retryMs
+        : (err.name === 'TimeoutError' || err.message === 'fetch failed') ? 20 * 1000 : 0;
+      if (retryMs) { cookie = null; blockedFor = key; blockedUntil = Date.now() + retryMs; }
       throw new Error(lastError);
     }
   }
@@ -73,8 +90,9 @@ function createRemoteBot({ getConfig, timeoutMs = 8000 }) {
     run: (action, extra) => call('POST', '/api/admin/deck/run', { action, extra }),
     states: (actions) => call('POST', '/api/admin/deck/states', { actions }),
     options: () => call('GET', '/api/admin/deck/options'),
-    test: async () => { cookie = null; await call('GET', '/api/admin/deck/options'); return true; },
-    reset: () => { cookie = null; lastError = null; },
+    // Enregistrer dans ⚙️ = un seul nouvel essai, même si la connexion était en pause.
+    test: async () => { cookie = null; blockedUntil = 0; await call('GET', '/api/admin/deck/options'); return true; },
+    reset: () => { cookie = null; lastError = null; blockedUntil = 0; blockedFor = ''; },
   };
 }
 
