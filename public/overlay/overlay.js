@@ -12,7 +12,12 @@ const followListEl = document.getElementById('follow-list');
 const followListTrackEl = document.getElementById('follow-list-track');
 const tamagotchiEl = document.getElementById('tamagotchi');
 const tamagotchiImgEl = document.getElementById('tamagotchi-img');
-const tamagotchiBarEl = document.getElementById('tamagotchi-bar-fill');
+const tamagotchiBodyEl = document.getElementById('tamagotchi-body');
+const tamagotchiLabelEl = document.getElementById('tamagotchi-label');
+const tamagotchiStatsEl = document.getElementById('tamagotchi-stats');
+const tamagotchiNeedsEl = document.getElementById('tamagotchi-needs');
+const tamagotchiPoopsEl = document.getElementById('tamagotchi-poops');
+const tamagotchiSayEl = document.getElementById('tamagotchi-say');
 const raidCardEl = document.getElementById('raid-card');
 const shoutoutCardEl = document.getElementById('shoutout-card');
 const nowPlayingEl = document.getElementById('now-playing');
@@ -56,6 +61,8 @@ let tamagotchiWalkTimer = null;
 let tamagotchiWalkEndTimer = null;
 let tamagotchiIdleTimer = null;
 const TAMAGOTCHI_IDLE_GESTURES = ['idle-stretch', 'idle-look-left', 'idle-look-right'];
+// Dernier état reçu du serveur (besoins, étape d'évolution…) ; null tant qu'il n'est pas arrivé.
+let tamaState = null;
 
 // Permet d'ajouter chaque module comme source OBS indépendante :
 // /overlay/?modules=avatars,chat,canvas,timers — sans le paramètre du tout : tous activés
@@ -148,8 +155,7 @@ function refreshSpriteUsers() {
     if (CUSTOM_SPECIES_SRC[species] && stickerImages[species].dataset.fallback) delete stickerImages[species];
   }
   if (typeof redrawGraffitiCanvas === 'function') redrawGraffitiCanvas();
-  const t = settings.tamagotchi;
-  if (t && CUSTOM_SPECIES_SRC[t.species]) tamagotchiImgEl.src = CUSTOM_SPECIES_SRC[t.species];
+  if (settings.tamagotchi) updateTamagotchiSprite();
 }
 
 // Version du sprite sans le vide transparent qui l'entoure : sans ça, un personnage avec beaucoup
@@ -258,7 +264,8 @@ let settings = {
     position: { x: 2, y: 2, width: 20, height: 50 },
   },
   tamagotchi: {
-    enabled: false, species: 'mascot', size: 96, showBar: true, walkRadius: 10,
+    enabled: false, name: 'Mascotte', showName: true, species: 'mascot', size: 96, showBar: true, walkRadius: 10,
+    stageSpecies: { baby: '', child: '', teen: '', adult: '' },
     position: { x: 90, y: 85 },
   },
   raidCard: {
@@ -669,8 +676,8 @@ function applyTamagotchiLayout() {
   tamagotchiEl.style.left = `${t.position.x}%`;
   tamagotchiEl.style.top = `${t.position.y}%`;
   tamagotchiEl.style.width = `${t.size}px`;
-  tamagotchiImgEl.src = t.species === 'mascot' ? '/overlay/sprites/mascot.png' : spriteSrcFor(t.species);
   tamagotchiEl.classList.toggle('hide-bar', !t.showBar);
+  if (tamaState) renderTamagotchiState(tamaState); else updateTamagotchiSprite();
   startTamagotchiBehavior();
 }
 
@@ -683,6 +690,7 @@ function tamagotchiMoodFactor() {
 function walkTamagotchi() {
   const t = settings.tamagotchi;
   if (!t.enabled || t.walkRadius <= 0) return;
+  if (tamaState && (tamaState.asleep || tamaState.stage === 'egg')) return; // un œuf ou une mascotte endormie ne se promène pas
   const radiusPx = (t.walkRadius / 100) * Math.min(window.innerWidth, window.innerHeight);
   const angle = Math.random() * Math.PI * 2;
   const dist = Math.random() * radiusPx;
@@ -693,7 +701,8 @@ function walkTamagotchi() {
   // translate/scale séparés (pas transform combiné) : le flip de direction doit être instantané,
   // sinon le passage transitoire par scaleX(0) pendant l'interpolation écrase le sprite en une ligne.
   tamagotchiEl.style.translate = `${dx}px ${dy}px`;
-  tamagotchiEl.style.scale = `${dx < 0 ? -1 : 1} 1`;
+  // Seul le corps se retourne (pas le nom ni les jauges, qui seraient écrits à l'envers).
+  tamagotchiBodyEl.style.scale = `${dx < 0 ? -1 : 1} 1`;
   clearTimeout(tamagotchiWalkEndTimer);
   tamagotchiWalkEndTimer = setTimeout(() => tamagotchiEl.classList.remove('walking'), 1800);
 }
@@ -711,7 +720,7 @@ function scheduleNextTamagotchiIdleGesture() {
   clearTimeout(tamagotchiIdleTimer);
   const delay = (4000 + Math.random() * 6000) * tamagotchiMoodFactor();
   tamagotchiIdleTimer = setTimeout(() => {
-    if (settings.tamagotchi.enabled && !tamagotchiEl.classList.contains('walking')) {
+    if (settings.tamagotchi.enabled && !tamagotchiEl.classList.contains('walking') && !(tamaState && (tamaState.asleep || tamaState.stage === 'egg'))) {
       const gesture = TAMAGOTCHI_IDLE_GESTURES[Math.floor(Math.random() * TAMAGOTCHI_IDLE_GESTURES.length)];
       tamagotchiEl.classList.add(gesture);
       setTimeout(() => tamagotchiEl.classList.remove(gesture), 1800);
@@ -728,7 +737,6 @@ function startTamagotchiBehavior() {
 }
 
 function renderTamagotchiMood(mood) {
-  tamagotchiBarEl.style.width = `${mood}%`;
   tamagotchiEl.classList.toggle('mood-happy', mood >= 70);
   tamagotchiEl.classList.toggle('mood-neutral', mood >= 35 && mood < 70);
   tamagotchiEl.classList.toggle('mood-sad', mood < 35);
@@ -751,6 +759,121 @@ function spawnTamagotchiLeaves() {
     tamagotchiEl.appendChild(leaf);
     setTimeout(() => leaf.remove(), 1600);
   }
+}
+
+// ---------- Besoins, évolution, actions (Tamagotchi) ----------
+const TAMA_STAGE_SCALE = { egg: 0.6, baby: 0.5, child: 0.68, teen: 0.84, adult: 1 };
+const TAMA_STAGES = Object.keys(TAMA_STAGE_SCALE);
+const TAMA_STATS = [['hunger', '🍖'], ['happiness', '💜'], ['energy', '⚡'], ['hygiene', '🫧']];
+const TAMA_PARTICLES = {
+  feed: ['🍖', '🍓', '🍪', '🍎'], pet: ['💜', '💕', '💗'], play: ['⭐', '🎾', '✨'], wash: ['🫧', '🫧', '💧'],
+  heal: ['💊', '✨', '💚'], sleep: ['💤'], wake: ['☀️', '✨'], sick: ['🤢'], evolve: ['✨', '⭐', '💫', '❄️'],
+};
+
+function tamagotchiSpriteSrc() {
+  const t = settings.tamagotchi;
+  if (tamaState?.stage === 'egg') return tamaState.progress >= 0.6 ? '/overlay/sprites/egg-cracked.svg' : '/overlay/sprites/egg.svg';
+  const sp = (tamaState && t.stageSpecies?.[tamaState.stage]) || t.species;
+  return sp === 'mascot' ? '/overlay/sprites/mascot.png' : spriteSrcFor(sp);
+}
+
+// Les avatars ont souvent beaucoup de vide transparent autour du personnage : on utilise la version
+// rognée (comme pour les avatars du chat), sinon la mascotte paraît minuscule. L'œuf (SVG) est déjà ajusté.
+function updateTamagotchiSprite() {
+  const raw = tamagotchiSpriteSrc();
+  if (tamagotchiImgEl.dataset.rawSrc === raw) return;
+  tamagotchiImgEl.dataset.rawSrc = raw;
+  tamagotchiImgEl.src = raw.endsWith('.svg')
+    ? raw
+    : trimmedSpriteSrc(raw, (url) => { if (url && tamagotchiImgEl.dataset.rawSrc === raw) tamagotchiImgEl.src = url; });
+}
+
+function renderTamagotchiState(st) {
+  tamaState = st;
+  const t = settings.tamagotchi;
+  renderTamagotchiMood(st.mood);
+  for (const id of TAMA_STAGES) tamagotchiEl.classList.toggle(`stage-${id}`, st.stage === id);
+  tamagotchiEl.classList.toggle('asleep', !!st.asleep);
+  tamagotchiEl.classList.toggle('sick', !!st.sick);
+  tamagotchiEl.style.setProperty('--stage-scale', TAMA_STAGE_SCALE[st.stage] || 1);
+  tamagotchiEl.style.setProperty('--egg-progress', st.stage === 'egg' ? st.progress : 0);
+  updateTamagotchiSprite();
+
+  tamagotchiLabelEl.textContent = t.showName ? `${st.name} · ${st.stageLabel}` : '';
+
+  const bar = (icon, value) => {
+    const level = value < 25 ? 'low' : value < 55 ? 'mid' : '';
+    return `<span>${icon}</span><span class="tama-bar ${level}"><i style="width:${Math.max(0, Math.min(100, value))}%"></i></span>`;
+  };
+  tamagotchiStatsEl.innerHTML = st.stage === 'egg'
+    ? bar('🥚', Math.round(st.progress * 100))
+    : TAMA_STATS.map(([k, icon]) => bar(icon, st[k])).join('');
+
+  // Bulle des besoins : ce qui ne va pas, par ordre d'urgence (2 maximum)
+  const needs = [];
+  if (st.stage !== 'egg') {
+    if (st.sick) needs.push('🤒');
+    if (st.asleep) needs.push('💤');
+    if (st.hunger < 25) needs.push('🍖');
+    if (!st.asleep && st.energy < 20) needs.push('🥱');
+    if (st.hygiene < 25) needs.push('🫧');
+    if (st.happiness < 25) needs.push('💔');
+  }
+  tamagotchiNeedsEl.textContent = needs.slice(0, 2).join('');
+  tamagotchiPoopsEl.textContent = '💩'.repeat(st.stage === 'egg' ? 0 : st.poops || 0);
+}
+
+function spawnTamagotchiParticles(list, count = 7) {
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('span');
+    p.className = 'tamagotchi-leaf';
+    p.textContent = list[Math.floor(Math.random() * list.length)];
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4;
+    const radius = 50 + Math.random() * 45;
+    p.style.setProperty('--leaf-x', `${Math.cos(angle) * radius}px`);
+    p.style.setProperty('--leaf-y', `${Math.sin(angle) * radius}px`);
+    p.style.setProperty('--leaf-r', `${Math.round((Math.random() - 0.5) * 120)}deg`);
+    p.style.animationDelay = `${Math.random() * 250}ms`;
+    tamagotchiEl.appendChild(p);
+    setTimeout(() => p.remove(), 1800);
+  }
+}
+
+let tamagotchiSayTimer = null;
+function tamagotchiSay(text, ms = 3200) {
+  tamagotchiSayEl.textContent = text;
+  tamagotchiSayEl.classList.remove('show');
+  void tamagotchiSayEl.offsetWidth;
+  tamagotchiSayEl.classList.add('show');
+  clearTimeout(tamagotchiSayTimer);
+  tamagotchiSayTimer = setTimeout(() => tamagotchiSayEl.classList.remove('show'), ms);
+}
+
+function showTamagotchiAction(data) {
+  if (!settings.tamagotchi?.enabled) return;
+  tamagotchiSay(data.user ? `${data.user} : ${data.text}` : data.text);
+  if (data.ok && TAMA_PARTICLES[data.act]) spawnTamagotchiParticles(TAMA_PARTICLES[data.act]);
+  if (!data.ok) {
+    tamagotchiEl.classList.remove('tama-no');
+    void tamagotchiEl.offsetWidth;
+    tamagotchiEl.classList.add('tama-no');
+    setTimeout(() => tamagotchiEl.classList.remove('tama-no'), 700);
+  }
+}
+
+let tamagotchiEvolveTimer = null;
+function showTamagotchiEvolve(data) {
+  if (!settings.tamagotchi?.enabled) return;
+  tamagotchiEl.classList.remove('evolving');
+  void tamagotchiEl.offsetWidth;
+  tamagotchiEl.classList.add('evolving');
+  spawnTamagotchiParticles(TAMA_PARTICLES.evolve, 14);
+  setTimeout(() => spawnTamagotchiParticles(TAMA_PARTICLES.evolve, 10), 900);
+  if (data.reset) tamagotchiSay('🥚 Un nouvel œuf…', 4000);
+  else if (data.hatched) tamagotchiSay('🐣 Éclosion !', 5000);
+  else tamagotchiSay(`✨ Évolution : ${data.label} !`, 5000);
+  clearTimeout(tamagotchiEvolveTimer);
+  tamagotchiEvolveTimer = setTimeout(() => tamagotchiEl.classList.remove('evolving'), 2600);
 }
 
 function playTamagotchiReaction(reaction) {
@@ -903,7 +1026,13 @@ function applyCommandsListLayout() {
 }
 
 function renderCommandsList() {
-  const commands = (settings.customCommands || []).filter((cmd) => cmd.enabled && cmd.media);
+  const commands = (settings.customCommands || []).filter((cmd) => cmd.enabled && (cmd.media || cmd.type === 'reaction'));
+  // + les commandes de la mascotte quand elle est activée (!nourrir, !caresse…)
+  const t = settings.tamagotchi;
+  if (t?.enabled) {
+    for (const a of Object.values(t.chatActions || {})) if (a.enabled) commands.push({ command: a.command });
+    if (t.statusCommand) commands.push({ command: t.statusCommand });
+  }
   if (!commands.length) {
     commandsListItemsEl.classList.remove('commands-list-items-horizontal');
     commandsListItemsEl.style.animationName = 'none';
@@ -991,7 +1120,7 @@ function ccAnalyze(media, keepBuffer) {
 function preloadCustomCommandSounds() {
   if (!moduleEnabled('customcommands')) return;
   for (const cmd of settings.customCommands || []) {
-    if (cmd.enabled && cmd.media && cmd.type === 'sound') ccAnalyze(cmd.media, true);
+    if (cmd.enabled && cmd.media && (cmd.type === 'sound' || cmd.type === 'reaction')) ccAnalyze(cmd.media, true);
   }
 }
 
@@ -999,8 +1128,65 @@ function withTimeout(promise, ms, fallback) {
   return Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), ms))]);
 }
 
+// ---------- Réactions animées à l'écran (commandes de type "reaction", ex. !gg) ----------
+const REACTION_DURATION_MS = 3400;
+function splitEmojis(str) {
+  const s = String(str || '').replace(/\s+/g, '');
+  if (!s) return [];
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    return [...new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(s)].map((x) => x.segment);
+  }
+  return [...s];
+}
+
+function playReaction(data) {
+  const layer = document.createElement('div');
+  const anim = ['burst', 'rain', 'float', 'shake', 'neon'].includes(data.animation) ? data.animation : 'burst';
+  layer.className = `reaction-fx reaction-${anim}`;
+  layer.style.setProperty('--rx-color', /^#[0-9a-fA-F]{6}$/.test(data.color || '') ? data.color : '#ffd166');
+
+  if (data.text) {
+    const text = document.createElement('div');
+    text.className = 'reaction-text';
+    text.textContent = data.text;
+    layer.appendChild(text);
+  }
+
+  const emojis = splitEmojis(data.emoji);
+  if (emojis.length) {
+    const count = anim === 'rain' ? 42 : anim === 'float' ? 30 : anim === 'neon' ? 18 : 34;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('span');
+      p.className = 'reaction-particle';
+      p.textContent = emojis[i % emojis.length];
+      const size = 26 + Math.random() * 34;
+      p.style.fontSize = `${size}px`;
+      p.style.animationDelay = `${Math.random() * (anim === 'burst' || anim === 'shake' ? 250 : 1400)}ms`;
+      if (anim === 'burst' || anim === 'shake') {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 22 + Math.random() * 30; // en vmin
+        p.style.setProperty('--rx-x', `${Math.cos(angle) * dist}vmin`);
+        p.style.setProperty('--rx-y', `${Math.sin(angle) * dist}vmin`);
+      } else {
+        p.style.left = `${Math.random() * 100}%`;
+        if (anim === 'neon') p.style.top = `${10 + Math.random() * 80}%`;
+      }
+      p.style.setProperty('--rx-r', `${Math.round((Math.random() - 0.5) * 540)}deg`);
+      layer.appendChild(p);
+    }
+  }
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), REACTION_DURATION_MS + 1600);
+}
+
 async function playCustomCommand(data) {
-  if (!moduleEnabled('customcommands') || !data.media) return;
+  if (!moduleEnabled('customcommands')) return;
+  if (data.mediaType === 'reaction') {
+    playReaction(data);
+    if (!data.media) return;
+    data = { ...data, mediaType: 'sound' }; // son optionnel de la réaction : joué comme un son seul
+  }
+  if (!data.media) return;
   const normalize = settings.customCommandsPlayer?.normalizeVolume !== false;
   const userVolume = (data.volume ?? 100) / 100;
 
@@ -1671,7 +1857,11 @@ function connect() {
       renderActivity(data.recent);
       renderPeople(data.people);
     }
-    if (data.type === 'tamagotchi') renderTamagotchiMood(data.mood);
+    if (data.type === 'tamagotchi') {
+      if (data.state) renderTamagotchiState(data.state); else renderTamagotchiMood(data.mood);
+    }
+    if (data.type === 'tamagotchi-action') showTamagotchiAction(data);
+    if (data.type === 'tamagotchi-evolve') showTamagotchiEvolve(data);
     if (data.type === 'tamagotchi-reaction') playTamagotchiReaction(data.reaction);
     if (data.type === 'raid-card') showRaidCard(data);
     if (data.type === 'shoutout-card') showShoutoutCard(data);

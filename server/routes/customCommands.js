@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
+const { isPlayable, commandPayload } = require('../customCommandsService');
 
 const MAX_COMMANDS = 100;
 const COMMAND_RE = /^!\S{1,20}$/;
@@ -10,6 +11,9 @@ const SOUND_MAX_BYTES = 8 * 1024 * 1024;
 const VIDEO_MAX_BYTES = 25 * 1024 * 1024;
 const SAFE_SOUND_EXT = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.webm', '.aac', '.flac']);
 const SAFE_VIDEO_EXT = new Set(['.mp4', '.webm', '.mov', '.m4v']);
+// Animations des réactions à l'écran (voir playReaction() dans overlay.js)
+const REACTION_ANIMATIONS = ['burst', 'rain', 'float', 'shake', 'neon'];
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 function sanitizeCommandFields(input, fallback) {
   const clamp = (v, min, max, d) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
@@ -18,7 +22,12 @@ function sanitizeCommandFields(input, fallback) {
     command: typeof input?.command === 'string' && COMMAND_RE.test(input.command.trim()) ? input.command.trim().toLowerCase() : fallback.command,
     enabled: typeof input?.enabled === 'boolean' ? input.enabled : fallback.enabled,
     followersAllowed: typeof input?.followersAllowed === 'boolean' ? input.followersAllowed : fallback.followersAllowed,
-    type: ['sound', 'video'].includes(input?.type) ? input.type : fallback.type,
+    type: ['sound', 'video', 'reaction'].includes(input?.type) ? input.type : fallback.type,
+    // Réaction animée : texte en grand, emojis qui volent, style d'animation, couleur du texte
+    text: typeof input?.text === 'string' ? input.text.trim().slice(0, 30) : (fallback.text ?? ''),
+    emoji: typeof input?.emoji === 'string' ? input.emoji.trim().slice(0, 24) : (fallback.emoji ?? '✨'),
+    animation: REACTION_ANIMATIONS.includes(input?.animation) ? input.animation : (fallback.animation ?? 'burst'),
+    color: HEX_COLOR.test(input?.color) ? input.color : (fallback.color ?? '#ffd166'),
     cooldownSeconds: clamp(input?.cooldownSeconds, 0, 300, fallback.cooldownSeconds),
     // en % (100 = normal), appliqué par-dessus l'égalisation automatique du volume côté overlay
     volume: clamp(input?.volume, 0, 200, fallback.volume ?? 100),
@@ -111,8 +120,8 @@ function createCustomCommandsRouter({ store, requireAdmin, broadcast, broadcastT
       if (!req.file) return res.status(400).json({ error: 'fichier manquant ou format invalide' });
 
       const isVideo = req.file.mimetype.startsWith('video/');
-      if ((cmd.type === 'sound' && isVideo) || (cmd.type === 'video' && !isVideo)) {
-        return res.status(400).json({ error: `Cette commande attend un fichier ${cmd.type === 'sound' ? 'audio' : 'vidéo'}.` });
+      if ((cmd.type !== 'video' && isVideo) || (cmd.type === 'video' && !isVideo)) {
+        return res.status(400).json({ error: `Cette commande attend un fichier ${cmd.type === 'video' ? 'vidéo' : 'audio'}.` });
       }
       const maxBytes = cmd.type === 'video' ? VIDEO_MAX_BYTES : SOUND_MAX_BYTES;
       if (req.file.size > maxBytes) {
@@ -154,11 +163,9 @@ function createCustomCommandsRouter({ store, requireAdmin, broadcast, broadcastT
     const settings = store.getSettings();
     const cmd = findCommand(settings, req.params.id);
     if (!cmd) return res.status(404).json({ error: 'commande introuvable' });
-    if (!cmd.media) return res.status(400).json({ error: 'Ajoute un média avant de tester.' });
+    if (!isPlayable(cmd)) return res.status(400).json({ error: 'Ajoute un média avant de tester.' });
 
-    broadcastToPreview({
-      type: 'custom-command', id: cmd.id, mediaType: cmd.type, media: cmd.media, label: cmd.label, volume: cmd.volume ?? 100,
-    });
+    broadcastToPreview(commandPayload(cmd));
     res.json({ ok: true });
   });
 

@@ -311,9 +311,13 @@ function sanitizeTamagotchiChatAction(input, fallback) {
 // Si deux actions activées partagent la même commande de chat, seule la première (dans cet ordre)
 // resterait déclenchable — on désactive silencieusement les suivantes plutôt que de laisser
 // une action configurée mais qui ne se déclenchera jamais sans que personne ne le sache.
-function dedupeTamagotchiCommands(actions) {
-  const seen = new Set();
-  for (const id of ['pet', 'feed', 'play']) {
+const TAMAGOTCHI_ACTION_IDS = ['pet', 'feed', 'play', 'wash', 'sleep', 'heal'];
+const TAMAGOTCHI_STAGES = ['baby', 'child', 'teen', 'adult'];
+const validTamagotchiSpecies = (v) => v === 'mascot' || !!species.getById(v);
+
+function dedupeTamagotchiCommands(actions, statusCommand) {
+  const seen = new Set(statusCommand ? [statusCommand] : []);
+  for (const id of TAMAGOTCHI_ACTION_IDS) {
     const action = actions[id];
     if (!action.enabled) continue;
     if (seen.has(action.command)) action.enabled = false;
@@ -323,9 +327,20 @@ function dedupeTamagotchiCommands(actions) {
 }
 
 function sanitizeTamagotchiConfig(input, fallback) {
-  return {
+  const out = {
     enabled: typeof input?.enabled === 'boolean' ? input.enabled : fallback.enabled,
-    species: input?.species === 'mascot' || species.getById(input?.species) ? input.species : fallback.species,
+    name: typeof input?.name === 'string' && input.name.trim() ? input.name.trim().slice(0, 24) : fallback.name,
+    showName: typeof input?.showName === 'boolean' ? input.showName : fallback.showName,
+    species: validTamagotchiSpecies(input?.species) ? input.species : fallback.species,
+    stageSpecies: Object.fromEntries(TAMAGOTCHI_STAGES.map((st) => {
+      const v = input?.stageSpecies?.[st];
+      return [st, v === '' || validTamagotchiSpecies(v) ? v : (fallback.stageSpecies?.[st] ?? '')];
+    })),
+    needsSpeed: clamp(input?.needsSpeed, 0, 5, fallback.needsSpeed),
+    growthSpeed: clamp(input?.growthSpeed, 0, 20, fallback.growthSpeed),
+    chatReplies: typeof input?.chatReplies === 'boolean' ? input.chatReplies : fallback.chatReplies,
+    statusCommand: typeof input?.statusCommand === 'string' && (input.statusCommand.trim() === '' || /^!\S{1,20}$/.test(input.statusCommand.trim()))
+      ? input.statusCommand.trim().toLowerCase() : fallback.statusCommand,
     size: clamp(input?.size, 24, 300, fallback.size),
     showBar: typeof input?.showBar === 'boolean' ? input.showBar : fallback.showBar,
     decayPerMinute: clamp(input?.decayPerMinute, 0, 20, fallback.decayPerMinute),
@@ -345,12 +360,13 @@ function sanitizeTamagotchiConfig(input, fallback) {
       cheer: TAMAGOTCHI_REACTIONS.includes(input?.eventReactions?.cheer) ? input.eventReactions.cheer : fallback.eventReactions.cheer,
       raid: TAMAGOTCHI_REACTIONS.includes(input?.eventReactions?.raid) ? input.eventReactions.raid : fallback.eventReactions.raid,
     },
-    chatActions: dedupeTamagotchiCommands({
-      pet: sanitizeTamagotchiChatAction(input?.chatActions?.pet, fallback.chatActions.pet),
-      feed: sanitizeTamagotchiChatAction(input?.chatActions?.feed, fallback.chatActions.feed),
-      play: sanitizeTamagotchiChatAction(input?.chatActions?.play, fallback.chatActions.play),
-    }),
+    chatActions: (Object.fromEntries(TAMAGOTCHI_ACTION_IDS.map((id) => [
+      id, sanitizeTamagotchiChatAction(input?.chatActions?.[id], fallback.chatActions[id]),
+    ]))),
   };
+  // La commande d'état passe avant les actions : une action avec la même commande serait inaccessible.
+  dedupeTamagotchiCommands(out.chatActions, out.statusCommand);
+  return out;
 }
 
 // Point d'entrée unique : construit l'objet réglages complet à partir du payload reçu (body) et

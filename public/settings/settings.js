@@ -103,6 +103,12 @@ const followListFields = {
 
 const tamagotchiFields = {
   enabled: document.getElementById('tamagotchi-enabled'),
+  name: document.getElementById('tamagotchi-name'),
+  showName: document.getElementById('tamagotchi-showname'),
+  needsSpeed: document.getElementById('tamagotchi-needsspeed'),
+  growthSpeed: document.getElementById('tamagotchi-growthspeed'),
+  chatReplies: document.getElementById('tamagotchi-chatreplies'),
+  statusCommand: document.getElementById('tamagotchi-statuscommand'),
   species: document.getElementById('tamagotchi-species'),
   size: document.getElementById('tamagotchi-size'),
   sizeOut: document.getElementById('tamagotchi-size-out'),
@@ -138,7 +144,18 @@ async function loadTamagotchiSpeciesOptions() {
   }
   select.innerHTML = html;
   if (current) select.value = current;
+  for (const st of TAMAGOTCHI_STAGE_IDS) {
+    const el = document.getElementById(`tamagotchi-stage-${st}`);
+    if (!el) continue;
+    const cur = el.value;
+    el.innerHTML = '<option value="">(même personnage, en plus petit)</option>' +
+      '<option value="mascot">🐾 Mascotte officielle</option>' +
+      list.map((s) => `<option value="${s.id}">${escapeHtmlPanel(s.label)}</option>`).join('');
+    if (cur && ![...el.options].some((o) => o.value === cur)) el.insertAdjacentHTML('beforeend', `<option value="${escapeHtmlPanel(cur)}">${escapeHtmlPanel(cur)} (désactivé)</option>`);
+    el.value = cur;
+  }
 }
+const TAMAGOTCHI_STAGE_IDS = ['baby', 'child', 'teen', 'adult'];
 
 const TAMAGOTCHI_REACTION_OPTIONS = [
   ['none', 'Aucune'],
@@ -171,7 +188,7 @@ for (const type of EVENT_TYPES_FOR_TAMAGOTCHI) {
   tamagotchiEventReactionFields[type] = el;
 }
 
-const TAMAGOTCHI_ACTION_IDS = ['pet', 'feed', 'play'];
+const TAMAGOTCHI_ACTION_IDS = ['pet', 'feed', 'play', 'wash', 'sleep', 'heal'];
 const tamagotchiActionFields = {};
 for (const id of TAMAGOTCHI_ACTION_IDS) {
   const reactionEl = document.getElementById(`tamagotchi-action-${id}-reaction`);
@@ -185,9 +202,50 @@ for (const id of TAMAGOTCHI_ACTION_IDS) {
   };
 }
 
-document.getElementById('tamagotchi-feed-btn')?.addEventListener('click', async () => {
-  await fetch('/api/admin/tamagotchi/feed', { method: 'POST' });
+// ---------- État en direct de la mascotte + boutons pour s'en occuper ----------
+const tamaLiveEls = {
+  title: document.getElementById('tama-live-title'),
+  flags: document.getElementById('tama-live-flags'),
+  bars: document.getElementById('tama-live-bars'),
+  msg: document.getElementById('tama-live-msg'),
+};
+function renderTamaLive(st) {
+  if (!st || !tamaLiveEls.title) return;
+  tamaLiveEls.title.textContent = `${st.stage === 'egg' ? '🥚' : '🐾'} ${st.name} — ${st.stageLabel}`;
+  const flags = [st.asleep && '💤 dort', st.sick && '🤒 malade', st.poops && '💩'.repeat(st.poops)].filter(Boolean);
+  tamaLiveEls.flags.textContent = flags.length ? ' · ' + flags.join(' · ') : '';
+  const bar = (label, v) => `<div class="tama-live-bar"><span>${label}</span><span class="tama-live-track ${v < 25 ? 'low' : v < 55 ? 'mid' : ''}"><i style="width:${v}%"></i></span><span>${v}%</span></div>`;
+  const growth = bar(st.nextStageLabel ? `🌱 Vers « ${st.nextStageLabel} »` : '🌟 Adulte', Math.round(st.progress * 100));
+  tamaLiveEls.bars.innerHTML = st.stage === 'egg'
+    ? growth
+    : bar('🍖 Faim comblée', st.hunger) + bar('💜 Bonheur', st.happiness) + bar('⚡ Énergie', st.energy) + bar('🫧 Propreté', st.hygiene) + growth;
+}
+async function refreshTamaLive() {
+  try {
+    const res = await fetch('/api/admin/tamagotchi');
+    if (res.ok) renderTamaLive((await res.json()).state);
+  } catch { /* bot injoignable : on réessaiera */ }
+}
+document.getElementById('tama-live-actions')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-tama-act]');
+  if (!btn) return;
+  if (!tamagotchiFields.enabled.checked) { tamaLiveEls.msg.textContent = "Active d'abord la mascotte (et enregistre)."; return; }
+  const res = await fetch(`/api/admin/tamagotchi/action/${btn.dataset.tamaAct}`, { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  tamaLiveEls.msg.textContent = data.text || data.error || '';
+  if (data.state) renderTamaLive(data.state);
 });
+document.getElementById('tama-reset')?.addEventListener('click', async () => {
+  if (!confirm("Recommencer depuis un nouvel œuf ? Ta mascotte actuelle (son âge et ses jauges) sera perdue.")) return;
+  const res = await fetch('/api/admin/tamagotchi/reset', { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  if (data.state) renderTamaLive(data.state);
+  tamaLiveEls.msg.textContent = '🥚 Nouvel œuf !';
+});
+setInterval(() => {
+  if (!document.querySelector('[data-nav-panel="tamagotchi"]')?.hidden) refreshTamaLive();
+}, 3000);
+refreshTamaLive();
 
 const SOCIAL_PLATFORM_KEYS = ['twitter', 'discord', 'instagram', 'tiktok', 'youtube'];
 const socialLinkFields = {};
@@ -568,7 +626,12 @@ async function loadTwitchAuthStatus() {
   if (!el) return;
   const res = await fetch('/api/admin/twitch-auth-status');
   if (!res.ok) return;
-  const { connected } = await res.json();
+  const { connected, missingScopes = [] } = await res.json();
+  const SCOPE_LABELS = { 'user:write:chat': 'écrire dans le chat', 'moderator:manage:shoutouts': 'shoutout', 'clips:edit': 'clips', 'channel:manage:redemptions': 'points de chaîne' };
+  if (connected && missingScopes.length) {
+    el.innerHTML = `🟠 Compte Twitch connecté, mais il manque des autorisations (${missingScopes.map((s) => SCOPE_LABELS[s] || s).join(', ')}) <a href="/auth">Réautoriser</a>`;
+    return;
+  }
   el.innerHTML = connected
     ? '🟢 Compte Twitch connecté <a href="/auth">Se reconnecter</a>'
     : '⚪ Compte Twitch non connecté — nécessaire pour les followers/subs/unfollows <a href="/auth">Se connecter à Twitch</a>';
@@ -1407,6 +1470,18 @@ async function loadSettings() {
   followListFields.width.value = s.followList.position.width;
   followListFields.height.value = s.followList.position.height;
   tamagotchiFields.enabled.checked = s.tamagotchi.enabled;
+  tamagotchiFields.name.value = s.tamagotchi.name;
+  tamagotchiFields.showName.checked = s.tamagotchi.showName;
+  tamagotchiFields.needsSpeed.value = s.tamagotchi.needsSpeed;
+  tamagotchiFields.growthSpeed.value = s.tamagotchi.growthSpeed;
+  tamagotchiFields.chatReplies.checked = s.tamagotchi.chatReplies;
+  tamagotchiFields.statusCommand.value = s.tamagotchi.statusCommand;
+  for (const st of TAMAGOTCHI_STAGE_IDS) {
+    const el = document.getElementById(`tamagotchi-stage-${st}`);
+    const v = s.tamagotchi.stageSpecies?.[st] || '';
+    if (v && ![...el.options].some((o) => o.value === v)) el.insertAdjacentHTML('beforeend', `<option value="${escapeHtmlPanel(v)}">${escapeHtmlPanel(v)} (désactivé)</option>`);
+    el.value = v;
+  }
   tamagotchiFields.species.value = s.tamagotchi.species;
   if (tamagotchiFields.species.value !== s.tamagotchi.species) {
     // Espèce enregistrée mais désactivée dans le catalogue : on l'affiche marquée plutôt qu'un menu vide.
@@ -1503,7 +1578,7 @@ async function loadSettings() {
   cmdListFields.height.value = s.commandsList.position.height;
   ccPlayerFields.normalize.checked = s.customCommandsPlayer.normalizeVolume !== false;
   renderCustomCommands(s.customCommands);
-  renderCommandsListPreview(s.customCommands);
+  renderCommandsListPreview(s.customCommands, s.tamagotchi);
   for (const key of SOCIAL_PLATFORM_KEYS) {
     socialLinkFields[key].enabled.checked = s.socialPlatforms[key];
     socialLinkFields[key].link.value = s.socialLinks[key];
@@ -1637,6 +1712,13 @@ async function saveSettings() {
     },
     tamagotchi: {
       enabled: tamagotchiFields.enabled.checked,
+      name: tamagotchiFields.name.value,
+      showName: tamagotchiFields.showName.checked,
+      needsSpeed: Number(tamagotchiFields.needsSpeed.value),
+      growthSpeed: Number(tamagotchiFields.growthSpeed.value),
+      chatReplies: tamagotchiFields.chatReplies.checked,
+      statusCommand: tamagotchiFields.statusCommand.value,
+      stageSpecies: Object.fromEntries(TAMAGOTCHI_STAGE_IDS.map((st) => [st, document.getElementById(`tamagotchi-stage-${st}`).value])),
       species: tamagotchiFields.species.value,
       size: Number(tamagotchiFields.size.value),
       showBar: tamagotchiFields.showBar.checked,
@@ -2424,7 +2506,26 @@ document.getElementById('msg-boards-list')?.addEventListener('change', async (e)
 // --- Commandes de tchat personnalisées (soundboard) ---
 // Mutées via leurs propres routes dédiées (jamais via le formulaire de réglages classique),
 // donc chaque action ci-dessous recharge juste les réglages plutôt que d'appeler saveSettings().
+const CC_REACTION_ANIMS = [
+  ['burst', '💥 Explosion (texte qui rebondit + emojis)'],
+  ['rain', "🌧️ Pluie d'emojis"],
+  ['float', '🎈 Envol (emojis qui montent)'],
+  ['shake', '😱 Tremblement + flash'],
+  ['neon', '✨ Néon clignotant'],
+];
+const CC_REACTION_TEMPLATES = {
+  gg: { label: 'GG', command: '!gg', text: 'GG', emoji: '🎉🏆⭐', animation: 'burst', color: '#ffd166' },
+  hype: { label: 'Hype', command: '!hype', text: 'HYPE !', emoji: '🔥⚡💥', animation: 'shake', color: '#ff6b35' },
+  love: { label: 'Love', command: '!love', text: 'LOVE', emoji: '💜💕💗', animation: 'float', color: '#c77dff' },
+  lol: { label: 'LOL', command: '!lol', text: 'LOL', emoji: '😂🤣', animation: 'rain', color: '#ffe066' },
+  rip: { label: 'RIP', command: '!rip', text: 'RIP', emoji: '💀🪦', animation: 'rain', color: '#c9d3e0' },
+  wow: { label: 'Wow', command: '!wow', text: 'WOW', emoji: '😱✨', animation: 'neon', color: '#4cc9f0' },
+  neige: { label: 'Neige', command: '!neige', text: '', emoji: '❄️❄️❅', animation: 'rain', color: '#ffffff' },
+  bravo: { label: 'Bravo', command: '!bravo', text: 'BRAVO !', emoji: '👏🎊', animation: 'burst', color: '#80ed99' },
+};
+
 function ccMediaLabel(cmd) {
+  if (cmd.type === 'reaction') return cmd.media ? 'Son ajouté ✅' : 'Pas de son (optionnel)';
   if (!cmd.media) return 'Aucun média';
   return cmd.type === 'video' ? 'Vidéo envoyée ✅' : 'Son envoyé ✅';
 }
@@ -2441,10 +2542,10 @@ function renderCustomCommands(commands) {
       <div class="cc-card-head">
         <span class="cc-card-title">${escapeHtmlPanel(cmd.label)}</span>
         <span class="cc-card-command">${escapeHtmlPanel(cmd.command)}</span>
-        <span class="cc-badge ${cmd.type === 'video' ? 'cc-badge-video' : 'cc-badge-sound'}">${cmd.type === 'video' ? '🎬 Vidéo + son' : '🔔 Son seul'}</span>
+        <span class="cc-badge ${cmd.type === 'video' ? 'cc-badge-video' : 'cc-badge-sound'}">${cmd.type === 'video' ? '🎬 Vidéo + son' : cmd.type === 'reaction' ? '✨ Réaction animée' : '🔔 Son seul'}</span>
         <span class="cc-badge ${cmd.followersAllowed ? '' : 'cc-badge-owner'}">${cmd.followersAllowed ? '👥 Followers, VIP, modos + toi' : '👑 Toi uniquement'}</span>
         <div class="cc-card-actions">
-          <button type="button" class="cc-test-btn" ${cmd.media ? '' : 'disabled'}>Tester</button>
+          <button type="button" class="cc-test-btn" ${cmd.media || cmd.type === 'reaction' ? '' : 'disabled'}>Tester</button>
           <button type="button" class="cc-delete-btn">Supprimer</button>
         </div>
       </div>
@@ -2454,19 +2555,38 @@ function renderCustomCommands(commands) {
         <label>Cooldown (s) <input type="number" class="cc-cooldown" min="0" max="300" value="${cmd.cooldownSeconds}" style="width:70px" /></label>
         <label>Volume <input type="range" class="cc-volume" min="0" max="200" step="5" value="${cmd.volume ?? 100}" /><output class="cc-volume-out">${cmd.volume ?? 100}%</output></label>
       </div>
+      ${cmd.type === 'reaction' ? `
+      <div class="cc-card-body">
+        <label>Texte en grand <input type="text" class="cc-rx-text" maxlength="30" value="${escapeHtmlPanel(cmd.text || '')}" placeholder="GG" style="width:110px" /></label>
+        <label>Emojis <input type="text" class="cc-rx-emoji" maxlength="24" value="${escapeHtmlPanel(cmd.emoji || '')}" placeholder="🎉⭐" style="width:110px" /></label>
+        <label>Animation <select class="cc-rx-anim">${CC_REACTION_ANIMS.map(([v, l]) => `<option value="${v}" ${cmd.animation === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>Couleur <input type="color" class="cc-rx-color" value="${cmd.color || '#ffd166'}" /></label>
+      </div>` : ''}
       <div class="cc-card-media-row">
         <span class="cc-status-text">${ccMediaLabel(cmd)}</span>
-        <label class="sound-upload-btn">Choisir un fichier<input type="file" class="cc-media-file" accept="${cmd.type === 'video' ? 'video/*' : 'audio/*'}" hidden /></label>
+        <label class="sound-upload-btn">${cmd.type === 'reaction' ? 'Ajouter un son' : 'Choisir un fichier'}<input type="file" class="cc-media-file" accept="${cmd.type === 'video' ? 'video/*' : 'audio/*'}" hidden /></label>
         ${cmd.media ? '<button type="button" class="cc-media-remove-btn">Retirer</button>' : ''}
       </div>
     </div>
   `).join('');
 }
 
-function renderCommandsListPreview(commands) {
+const TAMA_ACTION_LABELS = { feed: '🐾 Nourrir la mascotte', pet: '🐾 Caresser (ou réchauffer l\'œuf)', play: '🐾 Jouer', wash: '🐾 Laver', sleep: '🐾 Dodo / réveil', heal: '🐾 Soigner' };
+// Commandes de la mascotte (si elle est activée), au même format que les commandes perso.
+function tamagotchiCommandItems(t) {
+  if (!t?.enabled) return [];
+  const items = Object.entries(t.chatActions || {})
+    .filter(([, a]) => a.enabled)
+    .map(([id, a]) => ({ command: a.command, label: TAMA_ACTION_LABELS[id] || id }));
+  if (t.statusCommand) items.push({ command: t.statusCommand, label: '🐾 État de la mascotte' });
+  return items;
+}
+
+function renderCommandsListPreview(commands, tamagotchi) {
   const el = document.getElementById('cmdlist-dashboard-preview');
   if (!el) return;
-  const active = (commands || []).filter((c) => c.enabled && c.media);
+  const active = (commands || []).filter((c) => c.enabled && (c.media || c.type === 'reaction'))
+    .concat(tamagotchiCommandItems(tamagotchi));
   if (!active.length) {
     el.innerHTML = '<p class="hint">Aucune commande active pour le moment.</p>';
     return;
@@ -2478,6 +2598,28 @@ function renderCommandsListPreview(commands) {
     </div>
   `).join('');
 }
+
+// Modèles de réactions : crée la commande toute prête et déjà activée.
+document.getElementById('cc-reaction-templates')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-rx]');
+  const tpl = btn && CC_REACTION_TEMPLATES[btn.dataset.rx];
+  if (!tpl) return;
+  const statusEl = document.getElementById('cc-create-status');
+  statusEl.hidden = false;
+  try {
+    const res = await fetch('/api/admin/custom-commands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...tpl, type: 'reaction', enabled: true, followersAllowed: true, cooldownSeconds: 15 }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || 'échec');
+    statusEl.textContent = `${tpl.command} créée et activée ✅ — clique « Tester » pour la voir sur l'aperçu.`;
+    await loadSettings();
+  } catch (err) {
+    statusEl.textContent = `Échec : ${err.message}`;
+  }
+});
 
 document.getElementById('cc-create-btn')?.addEventListener('click', async () => {
   const statusEl = document.getElementById('cc-create-status');
@@ -2496,7 +2638,9 @@ document.getElementById('cc-create-btn')?.addEventListener('click', async () => 
     });
     const body = await res.json();
     if (!res.ok) throw new Error(body.error || 'échec');
-    statusEl.textContent = `"${body.label}" créée — ajoute un fichier ci-dessous.`;
+    statusEl.textContent = type === 'reaction'
+      ? `"${body.label}" créée — règle son texte et ses emojis ci-dessous, puis active-la.`
+      : `"${body.label}" créée — ajoute un fichier ci-dessous.`;
     document.getElementById('cc-new-label').value = '';
     document.getElementById('cc-new-command').value = '';
     await loadSettings();
@@ -2561,6 +2705,18 @@ document.getElementById('cc-list')?.addEventListener('change', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cooldownSeconds: Number(e.target.value) }),
     });
+  } else if (['cc-rx-text', 'cc-rx-emoji', 'cc-rx-anim', 'cc-rx-color'].some((c) => e.target.classList.contains(c))) {
+    await fetch(`/api/admin/custom-commands/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: card.querySelector('.cc-rx-text').value,
+        emoji: card.querySelector('.cc-rx-emoji').value,
+        animation: card.querySelector('.cc-rx-anim').value,
+        color: card.querySelector('.cc-rx-color').value,
+      }),
+    });
+    await loadSettings();
   } else if (e.target.classList.contains('cc-volume')) {
     await fetch(`/api/admin/custom-commands/${id}`, {
       method: 'PATCH',

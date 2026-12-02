@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240">
+  <defs>
+    <radialGradient id="shell" cx="0.38" cy="0.32" r="0.8">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.45" stop-color="#dbe7ff"/>
+      <stop offset="1" stop-color="#9a86d8"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.55" r="0.5">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="100" cy="226" rx="58" ry="9" fill="#000" opacity="0.25"/>
+  <path d="M100 12 C150 12 182 90 182 146 C182 196 146 228 100 228 C54 228 18 196 18 146 C18 90 50 12 100 12 Z" fill="url(#shell)" stroke="#6f5fb3" stroke-width="4"/>
+  <ellipse cx="100" cy="140" rx="70" ry="80" fill="url(#glow)"/>
+  <!-- taches flocons -->
+  <g stroke="#7f8fe0" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.85">
+    <g transform="translate(70 92)"><line x1="0" y1="-13" x2="0" y2="13"/><line x1="-11" y1="-6.5" x2="11" y2="6.5"/><line x1="-11" y1="6.5" x2="11" y2="-6.5"/></g>
+    <g transform="translate(132 150) scale(0.8)"><line x1="0" y1="-13" x2="0" y2="13"/><line x1="-11" y1="-6.5" x2="11" y2="6.5"/><line x1="-11" y1="6.5" x2="11" y2="-6.5"/></g>
+    <g transform="translate(82 190) scale(0.65)"><line x1="0" y1="-13" x2="0" y2="13"/><line x1="-11" y1="-6.5" x2="11" y2="6.5"/><line x1="-11" y1="6.5" x2="11" y2="-6.5"/></g>
+  </g>
+  <circle cx="128" cy="86" r="7" fill="#c9a2ff"/>
+  <circle cx="52" cy="152" r="6" fill="#c9a2ff"/>
+  <circle cx="120" cy="206" r="5" fill="#c9a2ff"/>
+  <!-- fissures -->
+  <path d="M30 128 L52 118 L64 134 L82 116 L98 132 L116 114 L132 130 L150 112 L170 124" stroke="#3d2f7a" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+  <path d="M98 132 L94 148 M132 130 L138 146" stroke="#3d2f7a" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M30 128 L52 118 L64 134 L82 116 L98 132 L116 114 L132 130 L150 112 L170 124" stroke="#ffe9a8" stroke-width="1.5" stroke-linejoin="round" fill="none" opacity="0.9" transform="translate(0 3)"/>
+  <!-- reflet -->
+  <path d="M62 52 C70 38 82 30 92 28" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity="0.9"/>
+</svg>

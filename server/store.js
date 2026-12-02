@@ -214,7 +214,19 @@ const DEFAULT_SETTINGS = {
   },
   tamagotchi: {
     enabled: false,
+    // nom affiché au-dessus d'elle et utilisé dans ses messages de chat
+    name: 'Mascotte',
+    showName: true,
     species: 'mascot',
+    // apparence par étape d'évolution ('' = même personnage que "species", juste plus petit)
+    stageSpecies: { baby: '', child: '', teen: '', adult: '' },
+    // vitesse à laquelle les besoins (faim, fatigue, saleté) augmentent ; 1 = normal
+    needsSpeed: 1,
+    // vitesse de croissance œuf → adulte ; 1 = normal (environ 25 h de live jusqu'à l'âge adulte)
+    growthSpeed: 1,
+    // la mascotte parle dans le chat (éclosion, évolution, maladie, réponse à la commande d'état)
+    chatReplies: true,
+    statusCommand: '!mascotte',
     size: 96,
     showBar: true,
     decayPerMinute: 1,
@@ -231,8 +243,11 @@ const DEFAULT_SETTINGS = {
     // actions déclenchables par les followers via une commande de chat
     chatActions: {
       pet: { enabled: true, command: '!caresse', boost: 4, cooldownSeconds: 20, reaction: 'awaken' },
-      feed: { enabled: true, command: '!nourrir', boost: 8, cooldownSeconds: 60, reaction: 'awaken' },
-      play: { enabled: true, command: '!jouer', boost: 6, cooldownSeconds: 30, reaction: 'awaken' },
+      feed: { enabled: true, command: '!nourrir', boost: 25, cooldownSeconds: 60, reaction: 'jump' },
+      play: { enabled: true, command: '!jouer', boost: 6, cooldownSeconds: 30, reaction: 'bounce' },
+      wash: { enabled: true, command: '!laver', boost: 60, cooldownSeconds: 60, reaction: 'shake' },
+      sleep: { enabled: true, command: '!dodo', boost: 0, cooldownSeconds: 120, reaction: 'none' },
+      heal: { enabled: true, command: '!soigner', boost: 0, cooldownSeconds: 60, reaction: 'pulse' },
     },
   },
   events: {
@@ -683,11 +698,15 @@ function getSettings() {
       ...DEFAULT_SETTINGS.tamagotchi,
       ...(saved.tamagotchi || {}),
       position: { ...DEFAULT_SETTINGS.tamagotchi.position, ...(saved.tamagotchi?.position || {}) },
+      stageSpecies: { ...DEFAULT_SETTINGS.tamagotchi.stageSpecies, ...(saved.tamagotchi?.stageSpecies || {}) },
       eventReactions: { ...DEFAULT_SETTINGS.tamagotchi.eventReactions, ...(saved.tamagotchi?.eventReactions || {}) },
       chatActions: {
         pet: { ...DEFAULT_SETTINGS.tamagotchi.chatActions.pet, ...(saved.tamagotchi?.chatActions?.pet || {}) },
         feed: { ...DEFAULT_SETTINGS.tamagotchi.chatActions.feed, ...(saved.tamagotchi?.chatActions?.feed || {}) },
         play: { ...DEFAULT_SETTINGS.tamagotchi.chatActions.play, ...(saved.tamagotchi?.chatActions?.play || {}) },
+        wash: { ...DEFAULT_SETTINGS.tamagotchi.chatActions.wash, ...(saved.tamagotchi?.chatActions?.wash || {}) },
+        sleep: { ...DEFAULT_SETTINGS.tamagotchi.chatActions.sleep, ...(saved.tamagotchi?.chatActions?.sleep || {}) },
+        heal: { ...DEFAULT_SETTINGS.tamagotchi.chatActions.heal, ...(saved.tamagotchi?.chatActions?.heal || {}) },
       },
     },
     events: {

@@ -11,6 +11,9 @@ function getAuthUrl({ clientId, redirectUri, state }) {
     response_type: 'code',
     scope: SCOPES.join(' '),
     state,
+    // Toujours afficher l'écran d'accord : sinon Twitch peut renvoyer directement l'ancienne
+    // autorisation, sans les permissions ajoutées depuis (écrire dans le chat, shoutout…).
+    force_verify: 'true',
   });
   return `https://id.twitch.tv/oauth2/authorize?${params.toString()}`;
 }
@@ -387,7 +390,14 @@ async function getStream({ clientId, clientSecret, broadcasterId }) {
   return body.data?.[0] || null;
 }
 
+// Permissions demandées mais absentes du jeton enregistré (ex. autorisation faite avant leur ajout).
+function missingScopes(tokens) {
+  const granted = new Set(Array.isArray(tokens?.scope) ? tokens.scope : String(tokens?.scope || '').split(' '));
+  return SCOPES.filter((s) => !granted.has(s));
+}
+
 module.exports = {
+  SCOPES, missingScopes,
   getStream,
   getAuthUrl, exchangeCode, refreshAccessToken, getUserId, checkFollower, getChannelInfo, getUserProfile,
   getAllFollowers, getAllSubscribers, connectEventSub, createCustomReward, updateCustomReward, deleteCustomReward, updateRedemptionStatus, createClip,

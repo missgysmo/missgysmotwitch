@@ -2,6 +2,7 @@ const express = require('express');
 const os = require('os');
 const crypto = require('crypto');
 const pc = require('../lib/pcActions');
+const { isPlayable, commandPayload } = require('../customCommandsService');
 
 // Stream Deck (page /deck/, téléphone ou fenêtre sur le PC) : des pages de boutons, chacun
 // rattaché à UNE action enregistrée ici (OBS, bot, chat, raccourci PC). Appuyer sur un bouton
@@ -29,6 +30,8 @@ const ACTION_FIELDS = {
   'bot.clip': {},
   'bot.shoutout': { login: 25 },
   'bot.feed': {},
+  'bot.tama': { act: 10 },
+  'bot.graffiti': { act: 10 },
   'bot.board': { boardId: 64 },
   'chat.message': { text: 500 },
   'pc.open': { target: 500 },
@@ -112,6 +115,13 @@ function createDeckRouter({
     return null;
   }
 
+  function tamaAct(act) {
+    if (!store.getSettings().tamagotchi.enabled) throw new Error("La mascotte est désactivée (dashboard → Mascotte).");
+    const r = tamagotchi.act(act, { user: null });
+    if (!r.ok) throw new Error(r.text);
+    return r;
+  }
+
   async function runAction(action, extra) {
     const s = store.getSettings();
     switch (action.type) {
@@ -124,8 +134,8 @@ function createDeckRouter({
       case 'bot.command': {
         const cmd = s.customCommands.find((c) => c.id === action.commandId);
         if (!cmd) throw new Error('Commande introuvable (supprimée ?).');
-        if (!cmd.media) throw new Error("Cette commande n'a pas de son ni de vidéo.");
-        broadcast({ type: 'custom-command', id: cmd.id, mediaType: cmd.type, media: cmd.media, label: cmd.label, volume: cmd.volume ?? 100 });
+        if (!isPlayable(cmd)) throw new Error("Cette commande n'a pas de son ni de vidéo.");
+        broadcast(commandPayload(cmd));
         return;
       }
       case 'bot.alert': return testSandbox.triggerTestEvent(action.eventType);
@@ -138,7 +148,19 @@ function createDeckRouter({
         if (!login) throw new Error('Indique le pseudo de la chaîne.');
         return shoutoutService.triggerShoutout(login);
       }
-      case 'bot.feed': return tamagotchi.boost(15);
+      case 'bot.feed': return tamaAct('feed');
+      case 'bot.tama': return tamaAct(action.act);
+      case 'bot.graffiti': {
+        if (action.act === 'reset') {
+          const canvas = store.resetCanvas(s.graffiti.cols, s.graffiti.rows);
+          broadcast({ type: 'canvas-init', ...canvas });
+          return;
+        }
+        s.graffiti.enabled = !s.graffiti.enabled;
+        store.setSettings(s);
+        broadcast({ type: 'settings', settings: s });
+        return;
+      }
       case 'bot.board': {
         const board = s.messageBoards.find((b) => b.id === action.boardId);
         if (!board) throw new Error('Zone de messages introuvable (supprimée ?).');
@@ -170,6 +192,8 @@ function createDeckRouter({
       case 'obs.stream': return status.status === 'connected' ? status.streaming : null;
       case 'obs.record': return status.status === 'connected' ? status.recording : null;
       case 'bot.board': return s.messageBoards.find((b) => b.id === action.boardId)?.enabled ?? null;
+      case 'bot.tama': return action.act === 'sleep' ? tamagotchi.getState().asleep : null;
+      case 'bot.graffiti': return action.act === 'reset' ? null : !!s.graffiti.enabled;
       default: return null;
     }
   }
@@ -211,8 +235,8 @@ function createDeckRouter({
     const button = findButton(getDeck(), req.params.buttonId);
     if (!button) return res.status(404).json({ error: 'Bouton introuvable, recharge le deck.' });
     try {
-      await runAction(button.action, req.body);
-      res.json({ ok: true });
+      const result = await runAction(button.action, req.body);
+      res.json({ ok: true, text: typeof result?.text === 'string' ? result.text : undefined });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
@@ -234,7 +258,10 @@ function createDeckRouter({
   router.get('/api/admin/deck/options', requireAdmin, async (req, res) => {
     const s = store.getSettings();
     const out = {
-      commands: s.customCommands.map((c) => ({ id: c.id, label: `${c.command || ''} ${c.label || ''}`.trim() })),
+      commands: s.customCommands.map((c) => ({
+        id: c.id,
+        label: `${c.type === 'reaction' ? '✨' : c.type === 'video' ? '🎬' : '🔔'} ${c.command || ''} ${c.label || ''}`.trim(),
+      })),
       timers: Object.entries(s.timers).map(([id, t]) => ({ id, label: t.label || id })),
       boards: s.messageBoards.map((b) => ({ id: b.id, label: b.label })),
       alerts: testSandbox.testEventTypes,

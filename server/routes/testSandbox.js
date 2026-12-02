@@ -121,10 +121,6 @@ function createTestSandboxRouter({ requireAdmin, broadcast, broadcastToPreview, 
     res.json({ ok: true });
   });
 
-  router.post('/api/admin/tamagotchi/feed', requireAdmin, (req, res) => {
-    tamagotchi.boost(15);
-    res.json({ ok: true, mood: tamagotchi.getMood() });
-  });
 
   // Alerte de test sur le VRAI overlay (pas la sandbox) : utilisé par le Stream Deck.
   function triggerTestEvent(type) {

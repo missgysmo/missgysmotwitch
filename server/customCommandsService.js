@@ -1,5 +1,18 @@
 const { firstWord } = require('./lib/chatCommand');
 
+// Une commande est jouable si elle a un média (son / vidéo), ou si c'est une réaction animée
+// (le son y est optionnel : l'animation à l'écran suffit).
+const isPlayable = (cmd) => cmd.type === 'reaction' || !!cmd.media;
+
+// Message envoyé à l'overlay pour jouer une commande (même format depuis le chat, le dashboard ou le deck).
+function commandPayload(cmd) {
+  const payload = { type: 'custom-command', id: cmd.id, mediaType: cmd.type, media: cmd.media, label: cmd.label, volume: cmd.volume ?? 100 };
+  if (cmd.type === 'reaction') {
+    Object.assign(payload, { text: cmd.text || '', emoji: cmd.emoji || '', animation: cmd.animation || 'burst', color: cmd.color || '#ffd166' });
+  }
+  return payload;
+}
+
 // Commandes de chat personnalisées (soundboard) : le streamer définit des mots-déclencheurs,
 // chacun jouant soit un son seul, soit une vidéo+son visible de tout le monde sur l'overlay.
 // Chaque commande peut être réservée au streamer ou ouverte aux followers (+ VIP et modos).
@@ -29,7 +42,7 @@ function createCustomCommandsService({ store, broadcast, follower }) {
   async function handleChatMessage(login, message, meta = {}) {
     const word = firstWord(message);
     if (!word.startsWith('!')) return;
-    const cmd = store.getSettings().customCommands.find((c) => c.enabled && c.media && c.command === word);
+    const cmd = store.getSettings().customCommands.find((c) => c.enabled && isPlayable(c) && c.command === word);
     if (!cmd) return;
     if (!(await isAllowed(cmd, login, meta))) return;
 
@@ -37,12 +50,10 @@ function createCustomCommandsService({ store, broadcast, follower }) {
     if (Date.now() - last < cmd.cooldownSeconds * 1000) return;
     cooldowns.set(cmd.id, Date.now());
 
-    broadcast({
-      type: 'custom-command', id: cmd.id, mediaType: cmd.type, media: cmd.media, label: cmd.label, volume: cmd.volume ?? 100,
-    });
+    broadcast(commandPayload(cmd));
   }
 
   return { handleChatMessage };
 }
 
-module.exports = { createCustomCommandsService };
+module.exports = { createCustomCommandsService, isPlayable, commandPayload };

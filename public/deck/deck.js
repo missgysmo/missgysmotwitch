@@ -19,8 +19,10 @@ const ACTIONS = {
     hint: 'Demande une confirmation avant de lancer ou couper le live.' },
   'obs.record': { cat: 'obs', label: "Lancer / arrêter l'enregistrement", icon: '⏺️', fields: [] },
 
-  'bot.command': { cat: 'bot', label: 'Jouer une commande de tchat (son / vidéo)', icon: '🔊', fields: [{ k: 'commandId', label: 'Commande', options: 'commands' }],
-    hint: 'Joue le son ou la vidéo sur ton overlay, sans attendre le délai entre deux utilisations.' },
+  'bot.command': { cat: 'bot', label: 'Son, vidéo ou réaction animée (commandes de tchat)', icon: '🔊', fields: [{ k: 'commandId', label: 'Commande', options: 'commands' }],
+    hint: 'Joue le son, la vidéo ou la réaction (ex. !gg) sur ton overlay, sans attendre le délai entre deux utilisations. Crée-les dans le dashboard → Commandes de tchat.' },
+  'bot.graffiti': { cat: 'bot', label: 'Graffiti', icon: '🎨', fields: [{ k: 'act', label: 'Action', options: [['toggle', 'Ouvrir / fermer le dessin au chat'], ['reset', 'Effacer tout le dessin']] }],
+    hint: "« Ouvrir / fermer » s'allume quand le chat peut dessiner. « Effacer » demande une confirmation." },
   'bot.alert': { cat: 'bot', label: 'Alerte de test (visible en live)', icon: '🎉', fields: [{ k: 'eventType', label: 'Alerte', options: 'alerts' }],
     hint: "Affiche une fausse alerte sur le vrai overlay (visible par tes viewers)." },
   'bot.timer': { cat: 'bot', label: 'Chronomètre (début / pause)', icon: '⏱️', fields: [
@@ -28,7 +30,10 @@ const ACTIONS = {
     { k: 'mode', label: 'Action', options: [['start', 'Démarrer'], ['stop', 'Arrêter']] }] },
   'bot.clip': { cat: 'bot', label: 'Créer un clip', icon: '🎞️', fields: [], hint: 'Crée un vrai clip Twitch (il faut être en live).' },
   'bot.shoutout': { cat: 'bot', label: 'Shoutout', icon: '📣', fields: [{ k: 'login', label: 'Pseudo de la chaîne (vide = demandé à chaque appui)', placeholder: 'chaine_amie' }] },
-  'bot.feed': { cat: 'bot', label: 'Nourrir la mascotte', icon: '🍪', fields: [] },
+  'bot.tama': { cat: 'bot', label: 'Mascotte (Tamagotchi)', icon: '🐾', fields: [{ k: 'act', label: 'Action', options: [
+    ['feed', '🍖 Nourrir'], ['pet', '💜 Caresser / réchauffer l’œuf'], ['play', '⭐ Jouer'], ['wash', '🫧 Laver'], ['sleep', '💤 Dodo / réveil'], ['heal', '💊 Soigner']] }],
+    hint: "Comme les commandes du chat, mais sans délai. Le bouton « Dodo » s'allume quand elle dort." },
+  'bot.feed': { cat: 'bot', label: 'Nourrir la mascotte (ancien bouton)', icon: '🍪', fields: [] },
   'bot.board': { cat: 'bot', label: 'Activer / couper une zone de messages', icon: '📰', fields: [{ k: 'boardId', label: 'Zone de messages', options: 'boards' }],
     hint: "Le bouton s'allume quand la zone est active." },
 
@@ -245,11 +250,13 @@ async function press(el, b) {
     const live = activeState[b.id];
     if (!confirm(live ? 'Arrêter le stream ?' : 'Lancer le stream ?')) return;
   }
+  if (b.action.type === 'bot.graffiti' && b.action.act === 'reset' && !confirm('Effacer tout le graffiti ?')) return;
   navigator.vibrate?.(15);
   el.classList.add('busy');
   try {
-    await api('POST', `/api/admin/deck/press/${encodeURIComponent(b.id)}`, body);
+    const res = await api('POST', `/api/admin/deck/press/${encodeURIComponent(b.id)}`, body);
     flash(el, 'flash-ok');
+    if (res?.text) toast(res.text, true); // réponse de la mascotte (« Miam ! 🍖 »…)
     setTimeout(pollState, 250);
   } catch (err) {
     flash(el, 'flash-err');
@@ -438,6 +445,8 @@ function suggestLabel() {
   else if (a.type === 'bot.clip') label = 'Clip';
   else if (a.type === 'bot.shoutout') label = a.login ? `SO ${a.login}` : 'Shoutout';
   else if (a.type === 'bot.feed') label = 'Mascotte';
+  else if (a.type === 'bot.graffiti') label = a.act === 'reset' ? 'Effacer graffiti' : 'Graffiti';
+  else if (a.type === 'bot.tama') label = (selText('act') || '').replace(/^\S+\s/, '').split(' / ')[0];
   else if (a.type === 'bot.board') label = selText('boardId');
   else if (a.type === 'pc.keys') label = a.keys;
   $('ed-label').value = (label || '').slice(0, 40);

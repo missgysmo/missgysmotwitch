@@ -17,7 +17,8 @@ function createFollowListSyncRouter({ store, requireAdmin, broadcast, follower, 
   });
 
   router.get('/api/admin/twitch-auth-status', requireAdmin, (req, res) => {
-    res.json({ connected: !!store.getTokens() });
+    const tokens = store.getTokens();
+    res.json({ connected: !!tokens, missingScopes: tokens ? require('../twitchEvents').missingScopes(tokens) : [] });
   });
 
   // Ajout manuel depuis le dashboard, pour les cas où la synchro Twitch (EventSub ou l'API) ne

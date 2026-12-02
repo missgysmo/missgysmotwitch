@@ -45,6 +45,19 @@ Le serveur affiche 3 liens :
 - Sans personnalisation, l'avatar prend une couleur par défaut (dérivée du pseudo) et une forme ronde
 - Les follows/subs/cheers/raids déclenchent un petit popup d'annonce à côté de l'avatar concerné
 
+## Mascotte Tamagotchi
+
+Dashboard → 🐾 Mascotte. Elle naît d'un œuf puis grandit : œuf → bébé → enfant → ado → adulte (environ 25 h de live à vitesse normale, plus vite avec les follows/subs/raids).
+
+- Besoins : 🍖 faim, 💜 bonheur, ⚡ énergie, 🫧 propreté. Elle fait des petits 💩, s'endort quand elle est épuisée, et tombe malade si on la néglige (elle ne grandit plus tant qu'elle est malade). Elle ne meurt jamais, et le temps ne passe que quand le bot tourne.
+- Chat (followers) : `!nourrir`, `!caresse` (réchauffe l'œuf), `!jouer`, `!laver`, `!dodo`, `!soigner`. Tout le monde : `!mascotte` (état, réponse dans le chat).
+- Toi : boutons dans le dashboard (sans délai) et sur la page 🐾 Mascotte du Stream Deck. « Recommencer depuis un nouvel œuf » repart de zéro.
+- Apparence : un avatar différent possible pour chaque âge. État sauvegardé dans `data/tamagotchi.json`.
+
+## Réactions animées (!gg, !hype…)
+
+Dashboard → Commandes de tchat : type « ✨ Réaction animée », ou modèles en un clic (!gg, !hype, !love, !lol, !rip, !wow, !neige, !bravo). Grand texte + emojis sur tout l'écran (explosion, pluie, envol, tremblement, néon), son optionnel. Déclenchables depuis le chat ou le Stream Deck.
+
 ## Stream Deck (téléphone ou fenêtre sur le PC)
 
 Des gros boutons pour piloter le live : `http://localhost:3000/deck/` (même mot de passe que le dashboard).
@@ -53,7 +66,7 @@ Des gros boutons pour piloter le live : `http://localhost:3000/deck/` (même mot
 - **Sur le téléphone** : même Wi-Fi que le PC, ouvre l'adresse affichée dans ce même onglet (`http://IP-du-PC:3000/deck/`). Si ça ne charge pas, autorise l'appli/Node.js dans le pare-feu Windows (réseau privé).
 - **Boutons** : ✏️ dans le deck pour ajouter/modifier/déplacer, plusieurs pages possibles.
   - OBS : changer de scène, couper un son, afficher/masquer une source, live, enregistrement (le bouton s'allume selon l'état).
-  - Bot : commandes de tchat (son/vidéo), alertes de test, chronomètres, clip, shoutout, mascotte, zones de messages.
+  - Bot : commandes de tchat (son/vidéo/réaction animée), alertes de test, chronomètres, clip, shoutout, mascotte (nourrir, caresser, jouer, laver, dodo, soigner), graffiti (ouvrir/fermer, effacer), zones de messages.
   - Chat : message envoyé avec le compte de la chaîne.
   - PC (Windows, bot lancé sur le PC) : ouvrir un programme/site, raccourci clavier (`ctrl+shift+m`, `f13`, `playpause`…).
 - **OBS** : dans OBS, Outils → Paramètres du serveur WebSocket → activer ; puis ⚙️ dans le deck pour le port et le mot de passe.

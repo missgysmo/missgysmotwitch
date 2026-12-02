@@ -407,24 +407,59 @@
       <fieldset data-nav-panel="tamagotchi" hidden>
         <legend>Mascotte de la chaîne</legend>
         <p class="hint">
-          Un petit personnage sur l'overlay dont l'humeur évolue avec la vie du stream : elle monte avec les messages du chat et les
-          follow/sub/cheer/raid, et redescend doucement avec le temps qui passe.
+          Un vrai petit Tamagotchi sur ton overlay : il naît d'un <b>œuf</b>, puis grandit (bébé → enfant → ado → adulte) si on s'en occupe bien.
+          Il a faim, se fatigue, se salit, fait des petits cacas 💩 et peut tomber malade. Toi (ici ou depuis le Stream Deck) et ton chat
+          (commandes plus bas) pouvez le nourrir, le caresser, jouer, le laver, le coucher et le soigner.
+          Le temps ne passe que quand le bot tourne : il ne meurt pas de faim entre deux lives, et il ne meurt jamais.
         </p>
         <label>
           <input type="checkbox" id="tamagotchi-enabled" />
           Activer la mascotte
         </label>
+
+        <div class="tama-live" id="tama-live">
+          <div class="tama-live-head"><strong id="tama-live-title">Chargement…</strong><span id="tama-live-flags"></span></div>
+          <div class="tama-live-bars" id="tama-live-bars"></div>
+          <div class="tama-live-actions" id="tama-live-actions">
+            <button type="button" data-tama-act="feed">🍖 Nourrir</button>
+            <button type="button" data-tama-act="pet">💜 Caresser</button>
+            <button type="button" data-tama-act="play">⭐ Jouer</button>
+            <button type="button" data-tama-act="wash">🫧 Laver</button>
+            <button type="button" data-tama-act="sleep">💤 Dodo / réveil</button>
+            <button type="button" data-tama-act="heal">💊 Soigner</button>
+          </div>
+          <p class="hint" id="tama-live-msg"></p>
+          <button type="button" id="tama-reset" class="tama-reset">🥚 Recommencer depuis un nouvel œuf</button>
+        </div>
+
+        <label>Nom de la mascotte <input type="text" id="tamagotchi-name" maxlength="24" placeholder="Mascotte" /></label>
+        <label>
+          <input type="checkbox" id="tamagotchi-showname" />
+          Afficher son nom et son âge au-dessus d'elle
+        </label>
         <label>
           Personnage
           <select id="tamagotchi-species"></select>
         </label>
+        <h3>Apparence à chaque âge</h3>
+        <p class="hint">Par défaut c'est le même personnage qui grandit. Tu peux choisir un avatar différent pour chaque âge (par ex. un bébé animal, puis sa version adulte).</p>
+        <div class="tama-stage-grid">
+          <label>🐣 Bébé <select id="tamagotchi-stage-baby" class="tama-stage-select"></select></label>
+          <label>🧒 Enfant <select id="tamagotchi-stage-child" class="tama-stage-select"></select></label>
+          <label>🧑 Ado <select id="tamagotchi-stage-teen" class="tama-stage-select"></select></label>
+          <label>🌟 Adulte <select id="tamagotchi-stage-adult" class="tama-stage-select"></select></label>
+        </div>
         <label>Taille <input type="range" id="tamagotchi-size" min="24" max="300" step="1" /><output id="tamagotchi-size-out"></output></label>
         <label>
           <input type="checkbox" id="tamagotchi-showbar" />
-          Afficher la barre d'humeur
+          Afficher ses jauges (🍖 faim, 💜 bonheur, ⚡ énergie, 🫧 propreté)
         </label>
-        <label>Perte d'humeur (points/minute) <input type="number" id="tamagotchi-decay" min="0" max="20" step="0.5" /></label>
-        <label>Gain par message de chat <input type="number" id="tamagotchi-boostchat" min="0" max="20" step="0.5" /></label>
+        <label>Vitesse des besoins (faim, fatigue, saleté) <input type="number" id="tamagotchi-needsspeed" min="0" max="5" step="0.1" /></label>
+        <p class="hint">1 = normal : il faut le nourrir environ toutes les 45 min à 1 h. 0,5 = deux fois plus lent, 2 = deux fois plus vite, 0 = pas de besoins.</p>
+        <label>Vitesse de croissance <input type="number" id="tamagotchi-growthspeed" min="0" max="20" step="0.1" /></label>
+        <p class="hint">1 = normal : éclosion en ~30 min, bébé ~3 h 30, enfant ~8 h, ado ~13 h de live avant l'âge adulte (s'il va bien). Les follow/sub/cheer/raid le font grandir plus vite.</p>
+        <label>Perte de bonheur (points/minute) <input type="number" id="tamagotchi-decay" min="0" max="20" step="0.5" /></label>
+        <label>Gain de bonheur par message de chat <input type="number" id="tamagotchi-boostchat" min="0" max="20" step="0.5" /></label>
         <label>Gain par follow <input type="number" id="tamagotchi-boostfollow" min="0" max="100" step="1" /></label>
         <label>Gain par sub <input type="number" id="tamagotchi-boostsub" min="0" max="100" step="1" /></label>
         <label>Gain par cheer <input type="number" id="tamagotchi-boostcheer" min="0" max="100" step="1" /></label>
@@ -433,7 +468,6 @@
         <label>Position verticale <input type="range" id="tamagotchi-posy" min="0" max="100" step="1" /><output id="tamagotchi-posy-out"></output></label>
         <label>Rayon de déplacement autonome (%) <input type="range" id="tamagotchi-walkradius" min="0" max="40" step="1" /><output id="tamagotchi-walkradius-out"></output></label>
         <p class="hint">Elle se promène toute seule autour de sa position et varie ses postures de repos (étirement, regarde à gauche/droite). 0 = reste immobile.</p>
-        <button type="button" id="tamagotchi-feed-btn">🍬 Nourrir la mascotte</button>
 
         <h3>Tester les réactions</h3>
         <p class="hint">S'affiche uniquement sur l'aperçu sandbox (<code>/overlay/?preview=1</code>), jamais sur le vrai stream. La mascotte doit être activée et visible pour voir le test.</p>
@@ -447,27 +481,54 @@
         <label>Raid <select id="tamagotchi-reaction-raid"></select></label>
 
         <h3>Actions des followers via le chat</h3>
-        <p class="hint">Les followers peuvent taper ces commandes dans le chat pour interagir avec la mascotte (vérifié comme pour les avatars/le graffiti).</p>
+        <p class="hint">Les followers peuvent taper ces commandes dans le chat pour s'occuper de la mascotte (vérifié comme pour les avatars/le graffiti). Le pseudo de la personne s'affiche dans sa bulle.</p>
+        <label>
+          <input type="checkbox" id="tamagotchi-chatreplies" />
+          La mascotte parle dans le chat (éclosion, évolution, maladie, et réponse à la commande d'état)
+        </label>
+        <label>Commande d'état (tout le monde) <input type="text" id="tamagotchi-statuscommand" maxlength="21" placeholder="!mascotte" /></label>
+        <p class="hint">Répond dans le chat avec ses jauges et son âge (une fois toutes les 30 s maximum). Laisse vide pour désactiver.</p>
         <div class="tamagotchi-action-block">
           <label><input type="checkbox" id="tamagotchi-action-pet-enabled" /> Caresser</label>
           <label>Commande <input type="text" id="tamagotchi-action-pet-command" maxlength="21" placeholder="!caresse" /></label>
-          <label>Gain d'humeur <input type="number" id="tamagotchi-action-pet-boost" min="0" max="100" step="1" /></label>
+          <label>Gain de bonheur <input type="number" id="tamagotchi-action-pet-boost" min="0" max="100" step="1" /></label>
           <label>Cooldown par viewer (s) <input type="number" id="tamagotchi-action-pet-cooldown" min="0" max="600" step="1" /></label>
           <label>Réaction <select id="tamagotchi-action-pet-reaction"></select></label>
         </div>
         <div class="tamagotchi-action-block">
           <label><input type="checkbox" id="tamagotchi-action-feed-enabled" /> Nourrir</label>
           <label>Commande <input type="text" id="tamagotchi-action-feed-command" maxlength="21" placeholder="!nourrir" /></label>
-          <label>Gain d'humeur <input type="number" id="tamagotchi-action-feed-boost" min="0" max="100" step="1" /></label>
+          <label>Faim comblée (points) <input type="number" id="tamagotchi-action-feed-boost" min="0" max="100" step="1" /></label>
           <label>Cooldown par viewer (s) <input type="number" id="tamagotchi-action-feed-cooldown" min="0" max="600" step="1" /></label>
           <label>Réaction <select id="tamagotchi-action-feed-reaction"></select></label>
         </div>
         <div class="tamagotchi-action-block">
           <label><input type="checkbox" id="tamagotchi-action-play-enabled" /> Jouer</label>
           <label>Commande <input type="text" id="tamagotchi-action-play-command" maxlength="21" placeholder="!jouer" /></label>
-          <label>Gain d'humeur <input type="number" id="tamagotchi-action-play-boost" min="0" max="100" step="1" /></label>
+          <label>Gain de bonheur <input type="number" id="tamagotchi-action-play-boost" min="0" max="100" step="1" /></label>
           <label>Cooldown par viewer (s) <input type="number" id="tamagotchi-action-play-cooldown" min="0" max="600" step="1" /></label>
           <label>Réaction <select id="tamagotchi-action-play-reaction"></select></label>
+        </div>
+        <div class="tamagotchi-action-block">
+          <label><input type="checkbox" id="tamagotchi-action-wash-enabled" /> Laver (et ramasser les 💩)</label>
+          <label>Commande <input type="text" id="tamagotchi-action-wash-command" maxlength="21" placeholder="!laver" /></label>
+          <label>Propreté rendue (points) <input type="number" id="tamagotchi-action-wash-boost" min="0" max="100" step="1" /></label>
+          <label>Cooldown par viewer (s) <input type="number" id="tamagotchi-action-wash-cooldown" min="0" max="600" step="1" /></label>
+          <label>Réaction <select id="tamagotchi-action-wash-reaction"></select></label>
+        </div>
+        <div class="tamagotchi-action-block">
+          <label><input type="checkbox" id="tamagotchi-action-sleep-enabled" /> Dodo / réveil</label>
+          <label>Commande <input type="text" id="tamagotchi-action-sleep-command" maxlength="21" placeholder="!dodo" /></label>
+          <input type="hidden" id="tamagotchi-action-sleep-boost" value="0" />
+          <label>Cooldown par viewer (s) <input type="number" id="tamagotchi-action-sleep-cooldown" min="0" max="600" step="1" /></label>
+          <label>Réaction <select id="tamagotchi-action-sleep-reaction"></select></label>
+        </div>
+        <div class="tamagotchi-action-block">
+          <label><input type="checkbox" id="tamagotchi-action-heal-enabled" /> Soigner</label>
+          <label>Commande <input type="text" id="tamagotchi-action-heal-command" maxlength="21" placeholder="!soigner" /></label>
+          <input type="hidden" id="tamagotchi-action-heal-boost" value="0" />
+          <label>Cooldown par viewer (s) <input type="number" id="tamagotchi-action-heal-cooldown" min="0" max="600" step="1" /></label>
+          <label>Réaction <select id="tamagotchi-action-heal-reaction"></select></label>
         </div>
       </fieldset>
 
@@ -514,8 +575,9 @@
       <fieldset data-nav-panel="customcommands" hidden>
         <legend>Commandes de tchat personnalisées (soundboard)</legend>
         <p class="hint">
-          Crée des commandes déclenchables en tapant un mot dans le tchat. Deux types : un <b>son seul</b>
-          (juste pour toi, pas d'affichage) ou une <b>vidéo + son</b> (visible de tout le monde sur le stream).
+          Crée des commandes déclenchables en tapant un mot dans le tchat (ou depuis ton Stream Deck). Trois types : un <b>son seul</b>
+          (juste pour toi, pas d'affichage), une <b>vidéo + son</b> (visible de tout le monde sur le stream), ou une
+          <b>réaction animée</b> (ex. <code>!gg</code> : un grand « GG » et des emojis qui volent sur tout l'écran, avec un son si tu veux).
           Chaque commande peut être réservée à toi (le streamer) ou ouverte aux followers — les VIP et
           modos y ont alors accès aussi, même s'ils ne suivent pas la chaîne.
         </p>
@@ -567,6 +629,19 @@
         <h3>Commandes</h3>
         <div id="cc-list" class="cc-list"></div>
 
+        <h3>Réactions animées : modèles en un clic</h3>
+        <p class="hint">Crée la commande toute prête (tu pourras changer le texte, les emojis, l'animation, la couleur et ajouter un son).</p>
+        <div class="tamagotchi-test-row" id="cc-reaction-templates">
+          <button type="button" data-rx="gg">🎉 !gg</button>
+          <button type="button" data-rx="hype">🔥 !hype</button>
+          <button type="button" data-rx="love">💜 !love</button>
+          <button type="button" data-rx="lol">😂 !lol</button>
+          <button type="button" data-rx="rip">💀 !rip</button>
+          <button type="button" data-rx="wow">😱 !wow</button>
+          <button type="button" data-rx="neige">❄️ !neige</button>
+          <button type="button" data-rx="bravo">👏 !bravo</button>
+        </div>
+
         <h3>Ajouter une commande</h3>
         <label>Nom (pour toi, dans le dashboard) <input type="text" id="cc-new-label" maxlength="40" placeholder="ex : Explosion" /></label>
         <label>Commande de tchat <input type="text" id="cc-new-command" maxlength="21" placeholder="!boom" /></label>
@@ -575,6 +650,7 @@
           <select id="cc-new-type">
             <option value="sound">🔔 Son seul (pour toi)</option>
             <option value="video">🎬 Audio + vidéo (visible de tout le monde)</option>
+            <option value="reaction">✨ Réaction animée à l'écran (+ son optionnel)</option>
           </select>
         </label>
         <label>

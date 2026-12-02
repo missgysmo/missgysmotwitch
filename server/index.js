@@ -15,6 +15,7 @@ const { overlayClients, broadcast, broadcastToPreview } = require('./lib/broadca
 const { createFollowerService } = require('./followerService');
 const { createUnfollowService } = require('./unfollowService');
 const { createTamagotchiService } = require('./tamagotchiService');
+const { createTamagotchiRouter } = require('./routes/tamagotchi');
 const { createCustomCommandsService } = require('./customCommandsService');
 
 const { createAdminAuthRouter } = require('./routes/adminAuth');
@@ -146,7 +147,7 @@ const follower = createFollowerService({
   getActiveLogins: () => chatTracker.getActiveLogins(),
   getTestAvatars: () => testSandbox.getTestAvatars(),
 });
-const tamagotchi = createTamagotchiService({ store, broadcast });
+const tamagotchi = createTamagotchiService({ store, broadcast, twitchEvents, follower, CLIENT_ID, CLIENT_SECRET, logError: logger.logError });
 const customCommands = createCustomCommandsService({ store, broadcast, follower });
 
 // --- Express app ---
@@ -261,6 +262,7 @@ app.use(createClipsRouter({ requireAdmin, clipService }));
 
 // Stream Deck (/deck/ : téléphone en Wi-Fi ou fenêtre sur le PC) : boutons OBS, bot, chat et raccourcis PC.
 const obs = createObsClient({ logError: logger.logError });
+app.use(createTamagotchiRouter({ requireAdmin, tamagotchi }));
 app.use(createDeckRouter({
   store, requireAdmin, broadcast, obs, follower, twitchEvents, CLIENT_ID, CLIENT_SECRET,
   timers: { startTimer, stopTimer }, testSandbox: { triggerTestEvent, testEventTypes },
@@ -284,7 +286,7 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify({ type: 'canvas-init', ...store.getCanvas() }));
   ws.send(JSON.stringify({ type: 'activity', recent: getRecentActivity(), people: store.getPeople() }));
   ws.send(JSON.stringify({ type: 'last-events', data: store.getLastEvents() }));
-  ws.send(JSON.stringify({ type: 'tamagotchi', mood: tamagotchi.getMood() }));
+  ws.send(JSON.stringify({ type: 'tamagotchi', mood: tamagotchi.getMood(), state: tamagotchi.getState() }));
   ws.send(JSON.stringify({ type: 'now-playing', track: getLastNowPlayingTrack() }));
   ws.send(JSON.stringify({ type: 'donation-total', total: store.getDonationTotal() }));
   ws.on('close', () => overlayClients.delete(ws));

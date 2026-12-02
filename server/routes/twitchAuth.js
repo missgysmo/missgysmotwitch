@@ -22,11 +22,17 @@ function createTwitchAuthRouter({ store, broadcast, follower, tamagotchi, botHea
 
   router.get('/auth/callback', async (req, res) => {
     const { code, state } = req.query;
-    if (!code || state !== oauthState) return res.status(400).send('État OAuth invalide.');
+    if (req.query.error) return res.status(400).send(`Autorisation refusée sur Twitch (${String(req.query.error_description || req.query.error).slice(0, 200)}). <a href="/auth">Réessayer</a>`);
+    // Demande périmée (bot redémarré entre-temps, ancien onglet…) : on relance proprement au lieu d'échouer.
+    if (!code || !oauthState || state !== oauthState) return res.redirect('/auth');
     try {
       const tokens = await twitchEvents.exchangeCode({ clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI, code });
       store.setTokens(tokens);
-      res.send('Autorisation Twitch réussie. Redémarre le serveur pour activer les events (follow/sub/cheer/raid). Tu peux fermer cet onglet.');
+      oauthState = null;
+      const missing = twitchEvents.missingScopes(tokens);
+      res.send(missing.length
+        ? `⚠️ Autorisation enregistrée, mais Twitch n'a pas accordé : ${missing.join(', ')}. <a href="/auth">Réessayer</a> en acceptant toutes les permissions.`
+        : '✅ Autorisation Twitch réussie (chat, shoutout, clips, events…). Tu peux fermer cet onglet. Pour les events follow/sub/cheer/raid, redémarre le bot.');
       console.log('[auth] token obtenu et sauvegardé, redémarre le serveur pour activer EventSub.');
     } catch (err) {
       logError('auth-callback', err);

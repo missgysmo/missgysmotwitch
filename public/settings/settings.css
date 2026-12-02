@@ -149,6 +149,38 @@ form {
 
 .tamagotchi-test-row button:hover { color: #f1f1f5; border-color: #45455a; }
 
+.tama-live {
+  padding: 0.9rem 1rem;
+  border: 1px solid #3a2f63;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #1b1630, #14141a);
+  margin: 0.6rem 0 1rem;
+}
+.tama-live-head { font-size: 1.05rem; margin-bottom: 0.6rem; }
+.tama-live-head span { color: #a9a9b8; font-size: 0.9rem; }
+.tama-live-bars { display: grid; gap: 0.3rem; margin-bottom: 0.7rem; }
+.tama-live-bar { display: grid; grid-template-columns: 11rem 1fr 3rem; align-items: center; gap: 0.6rem; font-size: 0.85rem; }
+.tama-live-bar > span:last-child { text-align: right; color: #a9a9b8; }
+.tama-live-track { height: 8px; border-radius: 5px; background: #2a2a35; overflow: hidden; }
+.tama-live-track > i { display: block; height: 100%; background: #2ed573; transition: width .6s ease; }
+.tama-live-track.mid > i { background: #ffd633; }
+.tama-live-track.low > i { background: #ff4757; }
+.tama-live-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tama-live-actions button, .tama-reset {
+  padding: 0.45rem 0.85rem;
+  border: 1px solid #3a3a4a;
+  border-radius: 8px;
+  background: #22222c;
+  color: #e6e6f0;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.tama-live-actions button:hover { border-color: #8a6bd1; background: #2a2440; }
+.tama-reset { margin-top: 0.3rem; color: #ff8a8a; border-color: #4a2a2a; background: transparent; font-size: 0.8rem; }
+.tama-reset:hover { background: #2a1a1a; }
+.tama-stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem; margin-bottom: 0.8rem; }
+@media (max-width: 600px) { .tama-live-bar { grid-template-columns: 8rem 1fr 2.6rem; } }
+
 .tamagotchi-action-block {
   padding: 0.8rem 0.9rem;
   border: 1px solid #2a2a35;
