@@ -1,0 +1,261 @@
+const express = require('express');
+const os = require('os');
+const crypto = require('crypto');
+const pc = require('../lib/pcActions');
+
+// Stream Deck (page /deck/, téléphone ou fenêtre sur le PC) : des pages de boutons, chacun
+// rattaché à UNE action enregistrée ici (OBS, bot, chat, raccourci PC). Appuyer sur un bouton
+// n'envoie que son id : le serveur rejoue l'action de sa config — jamais une commande venue du client.
+// Tout est réservé à l'admin (même cookie que le dashboard).
+
+const MAX_PAGES = 12;
+const MAX_BUTTONS = 60;
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const newId = () => crypto.randomBytes(6).toString('hex');
+// typeof d'abord : /regex/.test(undefined) teste le texte "undefined", qui passerait le filtre.
+const validId = (v) => typeof v === 'string' && /^[a-z0-9]{4,24}$/.test(v);
+
+// Champs propres à chaque type d'action (tout le reste est ignoré à l'enregistrement).
+const ACTION_FIELDS = {
+  'obs.scene': { scene: 200 },
+  'obs.mute': { input: 200 },
+  'obs.source': { scene: 200, source: 200 },
+  'obs.stream': {},
+  'obs.record': {},
+  'bot.command': { commandId: 64 },
+  'bot.alert': { eventType: 20 },
+  'bot.timer': { timerId: 40, mode: 10 },
+  'bot.clip': {},
+  'bot.shoutout': { login: 25 },
+  'bot.feed': {},
+  'bot.board': { boardId: 64 },
+  'chat.message': { text: 500 },
+  'pc.open': { target: 500 },
+  'pc.keys': { keys: 80 },
+};
+
+const DEFAULT_DECK = {
+  columns: 4,
+  obs: { enabled: false, host: '127.0.0.1', port: 4455, password: '' },
+  pages: [{ id: 'main', name: 'Principal', buttons: [] }],
+};
+
+function sanitizeAction(input) {
+  const type = Object.hasOwn(ACTION_FIELDS, input?.type) ? input.type : 'chat.message';
+  const action = { type };
+  for (const [field, max] of Object.entries(ACTION_FIELDS[type])) action[field] = str(input?.[field], max);
+  if (type === 'bot.timer' && action.mode !== 'stop') action.mode = 'start';
+  if (type === 'pc.keys' && action.keys) pc.parseKeys(action.keys); // refuse dès l'enregistrement une touche inconnue
+  return action;
+}
+
+function sanitizeButton(input) {
+  return {
+    id: validId(input?.id) ? input.id : newId(),
+    label: str(input?.label, 40),
+    icon: str(input?.icon, 16),
+    color: HEX_COLOR.test(input?.color) ? input.color : '#2a2a3a',
+    action: sanitizeAction(input?.action),
+  };
+}
+
+function sanitizePages(input) {
+  const pages = (Array.isArray(input) ? input : []).slice(0, MAX_PAGES).map((p) => ({
+    id: validId(p?.id) ? p.id : newId(),
+    name: str(p?.name, 30) || 'Page',
+    buttons: (Array.isArray(p?.buttons) ? p.buttons : []).slice(0, MAX_BUTTONS).map(sanitizeButton),
+  }));
+  return pages.length ? pages : structuredClone(DEFAULT_DECK.pages);
+}
+
+// Adresses à ouvrir depuis le téléphone (même Wi-Fi) : IPv4 locales du PC.
+function lanUrls(port) {
+  const urls = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) {
+      if (a.family === 'IPv4' && !a.internal) urls.push(`http://${a.address}:${port}/deck/`);
+    }
+  }
+  return urls;
+}
+
+function createDeckRouter({
+  store, requireAdmin, broadcast, obs, follower, twitchEvents, CLIENT_ID, CLIENT_SECRET,
+  timers, testSandbox, clipService, shoutoutService, tamagotchi, port,
+}) {
+  const router = express.Router();
+
+  function getDeck() {
+    const saved = store.getDeck() || {};
+    return {
+      columns: Math.min(8, Math.max(2, Number(saved.columns) || DEFAULT_DECK.columns)),
+      obs: { ...DEFAULT_DECK.obs, ...(saved.obs || {}) },
+      pages: Array.isArray(saved.pages) && saved.pages.length ? saved.pages : structuredClone(DEFAULT_DECK.pages),
+    };
+  }
+
+  // Le mot de passe OBS ne repart jamais vers le navigateur.
+  function publicDeck(deck) {
+    const { password, ...obsRest } = deck.obs;
+    return { ...deck, obs: { ...obsRest, hasPassword: !!password } };
+  }
+
+  obs.configure(getDeck().obs);
+
+  function findButton(deck, id) {
+    for (const page of deck.pages) {
+      const b = page.buttons.find((x) => x.id === id);
+      if (b) return b;
+    }
+    return null;
+  }
+
+  async function runAction(action, extra) {
+    const s = store.getSettings();
+    switch (action.type) {
+      case 'obs.scene': return obs.setScene(action.scene);
+      case 'obs.mute': return obs.toggleMute(action.input);
+      case 'obs.source': return obs.toggleSource(action.scene, action.source);
+      case 'obs.stream': return obs.toggleStream();
+      case 'obs.record': return obs.toggleRecord();
+
+      case 'bot.command': {
+        const cmd = s.customCommands.find((c) => c.id === action.commandId);
+        if (!cmd) throw new Error('Commande introuvable (supprimée ?).');
+        if (!cmd.media) throw new Error("Cette commande n'a pas de son ni de vidéo.");
+        broadcast({ type: 'custom-command', id: cmd.id, mediaType: cmd.type, media: cmd.media, label: cmd.label, volume: cmd.volume ?? 100 });
+        return;
+      }
+      case 'bot.alert': return testSandbox.triggerTestEvent(action.eventType);
+      case 'bot.timer':
+        if (action.mode === 'stop') return timers.stopTimer(action.timerId);
+        return timers.startTimer(action.timerId);
+      case 'bot.clip': return clipService.triggerClip();
+      case 'bot.shoutout': {
+        const login = action.login || str(extra?.login, 25);
+        if (!login) throw new Error('Indique le pseudo de la chaîne.');
+        return shoutoutService.triggerShoutout(login);
+      }
+      case 'bot.feed': return tamagotchi.boost(15);
+      case 'bot.board': {
+        const board = s.messageBoards.find((b) => b.id === action.boardId);
+        if (!board) throw new Error('Zone de messages introuvable (supprimée ?).');
+        board.enabled = !board.enabled;
+        store.setSettings(s);
+        broadcast({ type: 'settings', settings: s });
+        return;
+      }
+
+      case 'chat.message': {
+        if (!action.text) throw new Error('Message vide.');
+        const broadcasterId = await follower.ensureBroadcasterId();
+        return twitchEvents.sendChatMessage({ clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, broadcasterId, message: action.text });
+      }
+
+      case 'pc.open': return pc.openTarget(action.target);
+      case 'pc.keys': return pc.sendKeys(action.keys);
+      default: throw new Error('Action inconnue.');
+    }
+  }
+
+  // "Allumé" pour les boutons qui ont un état : scène en cours, micro coupé, source visible,
+  // live/enregistrement en cours, zone de messages active. null = pas d'état (bouton simple) ou inconnu.
+  async function buttonActive(action, s, status) {
+    switch (action.type) {
+      case 'obs.scene': return status.status === 'connected' ? status.currentScene === action.scene : null;
+      case 'obs.mute': return obs.isMuted(action.input);
+      case 'obs.source': return obs.isSourceVisible(action.scene, action.source);
+      case 'obs.stream': return status.status === 'connected' ? status.streaming : null;
+      case 'obs.record': return status.status === 'connected' ? status.recording : null;
+      case 'bot.board': return s.messageBoards.find((b) => b.id === action.boardId)?.enabled ?? null;
+      default: return null;
+    }
+  }
+
+  router.get('/api/admin/deck', requireAdmin, (req, res) => {
+    res.json({ deck: publicDeck(getDeck()), lanUrls: lanUrls(port), pcActions: pc.isWindows });
+  });
+
+  // Enregistre les pages/boutons/colonnes (le deck entier, envoyé par l'éditeur du deck).
+  router.put('/api/admin/deck', requireAdmin, (req, res) => {
+    const deck = getDeck();
+    try {
+      deck.pages = sanitizePages(req.body?.pages);
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (req.body?.columns !== undefined) deck.columns = Math.min(8, Math.max(2, Number(req.body.columns) || 4));
+    store.setDeck(deck);
+    res.json({ deck: publicDeck(deck) });
+  });
+
+  // Connexion OBS : mot de passe gardé tel quel s'il n'est pas renvoyé (champ laissé vide).
+  router.put('/api/admin/deck/obs', requireAdmin, (req, res) => {
+    const deck = getDeck();
+    const b = req.body || {};
+    deck.obs = {
+      enabled: b.enabled === true,
+      host: str(b.host, 100).replace(/[^a-zA-Z0-9.\-:[\]]/g, '') || '127.0.0.1',
+      port: Math.min(65535, Math.max(1, Number(b.port) || 4455)),
+      password: typeof b.password === 'string' && b.password !== '' ? b.password.slice(0, 200)
+        : (b.clearPassword ? '' : deck.obs.password),
+    };
+    store.setDeck(deck);
+    obs.configure(deck.obs);
+    res.json({ deck: publicDeck(deck) });
+  });
+
+  router.post('/api/admin/deck/press/:buttonId', requireAdmin, async (req, res) => {
+    const button = findButton(getDeck(), req.params.buttonId);
+    if (!button) return res.status(404).json({ error: 'Bouton introuvable, recharge le deck.' });
+    try {
+      await runAction(button.action, req.body);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.get('/api/admin/deck/state', requireAdmin, async (req, res) => {
+    const deck = getDeck();
+    const s = store.getSettings();
+    const status = obs.getStatus();
+    const active = {};
+    await Promise.all(deck.pages.flatMap((p) => p.buttons).map(async (b) => {
+      const v = await buttonActive(b.action, s, status);
+      if (v !== null && v !== undefined) active[b.id] = v;
+    }));
+    res.json({ obs: status, active });
+  });
+
+  // Listes pour l'éditeur de boutons (menus déroulants).
+  router.get('/api/admin/deck/options', requireAdmin, async (req, res) => {
+    const s = store.getSettings();
+    const out = {
+      commands: s.customCommands.map((c) => ({ id: c.id, label: `${c.command || ''} ${c.label || ''}`.trim() })),
+      timers: Object.entries(s.timers).map(([id, t]) => ({ id, label: t.label || id })),
+      boards: s.messageBoards.map((b) => ({ id: b.id, label: b.label })),
+      alerts: testSandbox.testEventTypes,
+      obs: { connected: obs.isConnected(), scenes: [], inputs: [] },
+    };
+    if (obs.isConnected()) {
+      try {
+        [out.obs.scenes, out.obs.inputs] = await Promise.all([obs.listScenes(), obs.listInputs()]);
+      } catch { /* listes vides : l'éditeur propose la saisie libre */ }
+    }
+    res.json(out);
+  });
+
+  router.get('/api/admin/deck/obs-sources', requireAdmin, async (req, res) => {
+    try {
+      res.json({ sources: await obs.listSceneSources(str(req.query.scene, 200)) });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  return router;
+}
+
+module.exports = { createDeckRouter };

@@ -60,6 +60,25 @@ async function creerFenetre() {
       shell.openExternal(url);
     }
   }
+  // window.open depuis le dashboard : le Stream Deck s'ouvre en petite fenêtre toujours au premier
+  // plan (pratique par-dessus OBS ou un jeu) ; les liens externes partent dans le vrai navigateur.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(`${BASE_ORIGIN}/deck`)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520, height: 760, minWidth: 300, minHeight: 300,
+          alwaysOnTop: true, autoHideMenuBar: true, title: 'Stream Deck',
+          icon: path.join(__dirname, 'app_icon.ico'),
+        },
+      };
+    }
+    if (!url.startsWith(BASE_ORIGIN)) {
+      shell.openExternal(url);
+      return { action: 'deny' };
+    }
+    return { action: 'allow' };
+  });
   win.webContents.on('will-navigate', versNavigateurExterneSiExterne);
   win.webContents.on('will-redirect', versNavigateurExterneSiExterne);
 

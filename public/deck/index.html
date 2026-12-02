@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f0f14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Stream Deck" />
+  <title>Stream Deck</title>
+  <link rel="stylesheet" href="deck.css" />
+</head>
+<body>
+  <!-- Connexion (même mot de passe que le dashboard) -->
+  <section id="login" hidden>
+    <form id="login-form" class="login-card">
+      <h1>🎛️ Stream Deck</h1>
+      <p>Entre le mot de passe du dashboard.</p>
+      <input type="password" id="login-password" autocomplete="current-password" placeholder="Mot de passe" required />
+      <button type="submit" class="btn-primary">Se connecter</button>
+      <p id="login-status" class="error"></p>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <header class="topbar">
+      <nav id="pages" class="pages"></nav>
+      <div class="topbar-actions">
+        <span id="obs-pill" class="obs-pill" title="Connexion à OBS">OBS</span>
+        <button type="button" id="edit-toggle" class="icon-btn" title="Modifier les boutons">✏️</button>
+        <button type="button" id="settings-open" class="icon-btn" title="Réglages">⚙️</button>
+      </div>
+    </header>
+
+    <div id="edit-bar" class="edit-bar" hidden>
+      <span>Mode édition : touche un bouton pour le modifier.</span>
+      <button type="button" id="page-rename">Renommer la page</button>
+      <button type="button" id="page-delete">Supprimer la page</button>
+      <button type="button" id="edit-done" class="btn-primary">Terminé</button>
+    </div>
+
+    <main id="grid" class="grid"></main>
+    <div id="toast" class="toast" hidden></div>
+  </section>
+
+  <!-- Éditeur d'un bouton -->
+  <dialog id="editor">
+    <form id="editor-form" method="dialog">
+      <h2 id="editor-title">Bouton</h2>
+      <div class="editor-preview-row">
+        <div id="editor-preview" class="tile preview"><span class="tile-icon"></span><span class="tile-label"></span></div>
+        <div class="editor-look">
+          <label>Texte <input type="text" id="ed-label" maxlength="40" placeholder="Ex : Pause" /></label>
+          <label>Emoji <input type="text" id="ed-icon" maxlength="16" placeholder="☕" /></label>
+          <div id="ed-emojis" class="emoji-row"></div>
+          <div class="color-row">
+            <div id="ed-colors" class="swatches"></div>
+            <input type="color" id="ed-color" value="#2a2a3a" title="Couleur perso" />
+          </div>
+        </div>
+      </div>
+
+      <label>Catégorie
+        <select id="ed-cat">
+          <option value="obs">🎬 OBS</option>
+          <option value="bot">🤖 Bot / overlay</option>
+          <option value="chat">💬 Chat</option>
+          <option value="pc">🖥️ PC</option>
+        </select>
+      </label>
+      <label>Action <select id="ed-type"></select></label>
+      <div id="ed-fields"></div>
+      <p id="ed-hint" class="hint"></p>
+      <p id="ed-error" class="error"></p>
+
+      <div class="editor-actions">
+        <div class="left">
+          <button type="button" id="ed-left" title="Déplacer avant">◀</button>
+          <button type="button" id="ed-right" title="Déplacer après">▶</button>
+          <button type="button" id="ed-delete" class="btn-danger">Supprimer</button>
+        </div>
+        <div class="right">
+          <button type="button" id="ed-cancel">Annuler</button>
+          <button type="submit" id="ed-save" class="btn-primary">Enregistrer</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Réglages -->
+  <dialog id="settings">
+    <form id="settings-form" method="dialog">
+      <h2>Réglages du deck</h2>
+
+      <h3>Affichage</h3>
+      <label>Boutons par ligne <input type="range" id="set-columns" min="2" max="8" step="1" /> <output id="set-columns-out"></output></label>
+
+      <h3>📱 Sur ton téléphone</h3>
+      <p class="hint">Connecte ton téléphone au même Wi-Fi que ce PC et ouvre :</p>
+      <ul id="set-urls" class="urls"></ul>
+      <p class="hint">Astuce : dans le menu du navigateur, « Ajouter à l'écran d'accueil » pour l'ouvrir comme une appli. Si la page ne charge pas, autorise Node.js / l'appli dans le pare-feu Windows (réseau privé).</p>
+      <p id="set-window-row"><button type="button" id="set-open-window">🪟 Ouvrir dans une petite fenêtre</button></p>
+
+      <h3>🎬 Connexion à OBS</h3>
+      <p class="hint">Dans OBS : <b>Outils → Paramètres du serveur WebSocket</b> → coche « Activer le serveur WebSocket », puis « Afficher les infos de connexion » pour le port et le mot de passe.</p>
+      <label class="check"><input type="checkbox" id="set-obs-enabled" /> Se connecter à OBS</label>
+      <div class="row">
+        <label>Adresse <input type="text" id="set-obs-host" placeholder="127.0.0.1" /></label>
+        <label>Port <input type="number" id="set-obs-port" min="1" max="65535" placeholder="4455" /></label>
+      </div>
+      <label>Mot de passe <input type="password" id="set-obs-password" autocomplete="off" placeholder="" /></label>
+      <p id="set-obs-status" class="hint"></p>
+
+      <div class="editor-actions">
+        <div class="left"><button type="button" id="set-logout">Se déconnecter</button></div>
+        <div class="right">
+          <button type="button" id="set-cancel">Fermer</button>
+          <button type="submit" class="btn-primary">Enregistrer</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="deck.js"></script>
+</body>
+</html>

@@ -126,7 +126,14 @@ function createTestSandboxRouter({ requireAdmin, broadcast, broadcastToPreview, 
     res.json({ ok: true, mood: tamagotchi.getMood() });
   });
 
-  return { router, getTestAvatars: () => testAvatars };
+  // Alerte de test sur le VRAI overlay (pas la sandbox) : utilisé par le Stream Deck.
+  function triggerTestEvent(type) {
+    const test = TEST_EVENTS[type];
+    if (!test) throw new Error("type d'alerte invalide");
+    broadcast({ type: 'event', eventType: test.type, event: test.event, cast: follower.buildCast() });
+  }
+
+  return { router, getTestAvatars: () => testAvatars, triggerTestEvent, testEventTypes: Object.keys(TEST_EVENTS) };
 }
 
 module.exports = { createTestSandboxRouter };

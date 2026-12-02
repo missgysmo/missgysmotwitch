@@ -45,6 +45,21 @@ Le serveur affiche 3 liens :
 - Sans personnalisation, l'avatar prend une couleur par défaut (dérivée du pseudo) et une forme ronde
 - Les follows/subs/cheers/raids déclenchent un petit popup d'annonce à côté de l'avatar concerné
 
+## Stream Deck (téléphone ou fenêtre sur le PC)
+
+Des gros boutons pour piloter le live : `http://localhost:3000/deck/` (même mot de passe que le dashboard).
+
+- **Sur le PC** : dashboard → Outils → 🎛️ Stream Deck → « Ouvrir dans une fenêtre » (toujours au premier plan dans l'appli).
+- **Sur le téléphone** : même Wi-Fi que le PC, ouvre l'adresse affichée dans ce même onglet (`http://IP-du-PC:3000/deck/`). Si ça ne charge pas, autorise l'appli/Node.js dans le pare-feu Windows (réseau privé).
+- **Boutons** : ✏️ dans le deck pour ajouter/modifier/déplacer, plusieurs pages possibles.
+  - OBS : changer de scène, couper un son, afficher/masquer une source, live, enregistrement (le bouton s'allume selon l'état).
+  - Bot : commandes de tchat (son/vidéo), alertes de test, chronomètres, clip, shoutout, mascotte, zones de messages.
+  - Chat : message envoyé avec le compte de la chaîne.
+  - PC (Windows, bot lancé sur le PC) : ouvrir un programme/site, raccourci clavier (`ctrl+shift+m`, `f13`, `playpause`…).
+- **OBS** : dans OBS, Outils → Paramètres du serveur WebSocket → activer ; puis ⚙️ dans le deck pour le port et le mot de passe.
+
+Config enregistrée dans `data/deck.json` (contient le mot de passe OBS).
+
 ## Déployer sur Railway
 
 Pour que le serveur tourne en permanence sans avoir besoin de le lancer sur ton PC pendant le stream.

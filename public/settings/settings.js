@@ -933,6 +933,23 @@ function initObsLinkGenerator() {
 }
 initObsLinkGenerator();
 
+// --- Stream Deck : ouverture en fenêtre + adresses à ouvrir sur le téléphone (même Wi-Fi) ---
+document.getElementById('deck-open-window')?.addEventListener('click', () => {
+  window.open('/deck/', 'streamdeck', 'width=520,height=760');
+});
+document.querySelector('.nav-tab-btn[data-tab="streamdeck"]')?.addEventListener('click', async () => {
+  const listEl = document.getElementById('deck-lan-urls');
+  try {
+    const res = await fetch('/api/admin/deck');
+    const { lanUrls } = await res.json();
+    listEl.innerHTML = lanUrls.length
+      ? lanUrls.map((u) => `<li><code>${escapeHtmlPanel(u)}</code></li>`).join('')
+      : '<li>Aucune adresse réseau trouvée : ce PC est-il connecté au Wi-Fi / à la box ?</li>';
+  } catch {
+    listEl.innerHTML = '<li>Impossible de récupérer les adresses.</li>';
+  }
+});
+
 let viewerNotesCache = {};
 let viewerNoteEditingLogin = null;
 

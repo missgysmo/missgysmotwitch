@@ -59,6 +59,7 @@
           <button type="button" class="nav-tab-btn" data-tab="messages"><span class="nav-icon">📰</span>Messages</button>
           <button type="button" class="nav-tab-btn" data-tab="health"><span class="nav-icon">🩺</span>Santé du bot</button>
           <button type="button" class="nav-tab-btn" data-tab="obslinks"><span class="nav-icon">🔗</span>Liens OBS</button>
+          <button type="button" class="nav-tab-btn" data-tab="streamdeck"><span class="nav-icon">🎛️</span>Stream Deck</button>
         </div>
         <div class="nav-subtabs" data-cat-group="content" hidden>
           <button type="button" class="nav-tab-btn" data-tab="titles"><span class="nav-icon">💡</span>Titres &amp; idées</button>
@@ -618,6 +619,16 @@
           <button type="button" id="health-clear-btn">🗑️ Vider le journal</button>
         </div>
         <div id="health-errors" class="health-errors"></div>
+      </fieldset>
+
+      <fieldset data-nav-panel="streamdeck" hidden>
+        <legend>Stream Deck</legend>
+        <p class="hint">Des gros boutons pour piloter ton live : scènes OBS, micro, sons et vidéos du bot, alertes, messages dans le chat, raccourcis PC… Les boutons se créent directement dans le deck (bouton ✏️), et la connexion à OBS dans ses réglages (⚙️).</p>
+        <p><button type="button" id="deck-open-window">🪟 Ouvrir le Stream Deck dans une fenêtre</button> <a href="/deck/" target="_blank" rel="noopener">ou dans un onglet</a></p>
+        <h3>📱 Sur ton téléphone ou ta tablette</h3>
+        <p class="hint">Connecte-le au même Wi-Fi que ce PC et ouvre une de ces adresses (puis « Ajouter à l'écran d'accueil » pour en faire une appli). Le mot de passe est celui du dashboard.</p>
+        <ul id="deck-lan-urls" class="deck-lan-urls"><li>Chargement…</li></ul>
+        <p class="hint">Si la page ne s'ouvre pas sur le téléphone : le pare-feu Windows bloque sûrement l'accès. Autorise l'appli (ou Node.js) sur les réseaux privés, et vérifie que ton Wi-Fi est en profil « Privé » dans Windows.</p>
       </fieldset>
 
       <fieldset data-nav-panel="obslinks" hidden>

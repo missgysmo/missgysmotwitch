@@ -41,6 +41,8 @@ const { createAttendanceRouter } = require('./routes/attendance');
 const { createCustomCommandsRouter } = require('./routes/customCommands');
 const { createMessagesRouter } = require('./routes/messages');
 const { createSpeciesAdminRouter } = require('./routes/speciesAdmin');
+const { createDeckRouter } = require('./routes/deck');
+const { createObsClient } = require('./lib/obsClient');
 
 const twitchEvents = require('./twitchEvents');
 
@@ -204,14 +206,14 @@ app.use(createCanvasRouter({
   store, requireAdmin, publicApiRateLimit, broadcast, follower, speciesCatalog, templatesDir: GRAFFITI_TEMPLATES_DIR,
 }));
 
-const { router: timersRouter, activeTimers } = createTimersRouter({ store, requireAdmin, broadcast });
+const { router: timersRouter, activeTimers, startTimer, stopTimer } = createTimersRouter({ store, requireAdmin, broadcast });
 app.use(timersRouter);
 
 app.use(createSocialRouter({ store, requireAdmin }));
 app.use(createViewerNotesRouter({ store, requireAdmin, twitchEvents, CLIENT_ID, CLIENT_SECRET, logError: logger.logError }));
 app.use(createHealthRouter({ requireAdmin, chatTracker, botHealth, overlayClients, logger }));
 
-const { router: testSandboxRouter, getTestAvatars } = createTestSandboxRouter({
+const { router: testSandboxRouter, getTestAvatars, triggerTestEvent, testEventTypes } = createTestSandboxRouter({
   requireAdmin, broadcast, broadcastToPreview, follower, tamagotchi, store, speciesCatalog,
 });
 const testSandbox = { getTestAvatars };
@@ -257,6 +259,14 @@ app.use(createStreamlabsRouter({ store, requireAdmin, broadcast, streamlabs }));
 const clipService = createClipService({ store, broadcast, twitchEvents, follower, logError: logger.logError, CLIENT_ID, CLIENT_SECRET });
 app.use(createClipsRouter({ requireAdmin, clipService }));
 
+// Stream Deck (/deck/ : téléphone en Wi-Fi ou fenêtre sur le PC) : boutons OBS, bot, chat et raccourcis PC.
+const obs = createObsClient({ logError: logger.logError });
+app.use(createDeckRouter({
+  store, requireAdmin, broadcast, obs, follower, twitchEvents, CLIENT_ID, CLIENT_SECRET,
+  timers: { startTimer, stopTimer }, testSandbox: { triggerTestEvent, testEventTypes },
+  clipService, shoutoutService, tamagotchi, port: PORT,
+}));
+
 // --- WebSocket ---
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
@@ -285,6 +295,7 @@ server.listen(PORT, () => {
   console.log(`Overlay OBS: http://localhost:${PORT}/overlay/`);
   console.log(`Page personnalisation: http://localhost:${PORT}/customize/`);
   console.log(`Réglages overlay: http://localhost:${PORT}/settings/`);
+  console.log(`Stream Deck: http://localhost:${PORT}/deck/`);
   chatTracker.connect().catch((err) => console.error('[twitchChat] échec connexion:', err.message));
   startEventSub();
   startSpotifyPolling();

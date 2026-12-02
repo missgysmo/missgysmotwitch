@@ -22,6 +22,7 @@ const SPECIES_COLLECTIONS_PATH = path.join(DATA_DIR, 'speciesCollections.json');
 const SPECIES_OWNERS_PATH = path.join(DATA_DIR, 'speciesOwners.json');
 const UNFOLLOWS_PATH = path.join(DATA_DIR, 'unfollows.json');
 const ATTENDANCE_PATH = path.join(DATA_DIR, 'attendance.json');
+const DECK_PATH = path.join(DATA_DIR, 'deck.json');
 const MAX_UNFOLLOWS_KEPT = 100;
 
 const DEFAULT_SETTINGS = {
@@ -561,6 +562,16 @@ function setStreamlabsToken(token) {
   else fs.rm(STREAMLABS_TOKEN_PATH, { force: true }, () => {});
 }
 
+// Stream Deck (page /deck/) : boutons + connexion OBS WebSocket. Fichier à part (pas settings.json) :
+// structure libre gérée uniquement par server/routes/deck.js, et contient le mot de passe OBS.
+function getDeck() {
+  return readJson(DECK_PATH, null);
+}
+
+function setDeck(deck) {
+  writeJson(DECK_PATH, deck);
+}
+
 function getObsConfig() {
   return readJson(OBS_CONFIG_PATH, null);
 }
@@ -728,6 +739,8 @@ module.exports = {
   setStreamlabsToken,
   getObsConfig,
   setObsConfig,
+  getDeck,
+  setDeck,
   getSettings,
   setSettings,
   getCanvas,

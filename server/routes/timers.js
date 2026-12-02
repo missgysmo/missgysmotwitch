@@ -24,7 +24,22 @@ function createTimersRouter({ store, requireAdmin, broadcast }) {
     res.json({ ok: true });
   });
 
-  return { router, activeTimers };
+  // Utilisés aussi par le Stream Deck (routes/deck.js), sans passer par HTTP.
+  function startTimer(id) {
+    const settings = store.getSettings();
+    if (!settings.timers[id]) throw new Error('chronomètre invalide');
+    const endAt = Date.now() + settings.timers[id].durationSeconds * 1000;
+    activeTimers[id] = endAt;
+    broadcast({ type: 'timer', id, action: 'start', endAt, cfg: settings.timers[id] });
+    return endAt;
+  }
+
+  function stopTimer(id) {
+    delete activeTimers[id];
+    broadcast({ type: 'timer', id, action: 'stop' });
+  }
+
+  return { router, activeTimers, startTimer, stopTimer };
 }
 
 module.exports = { createTimersRouter };
