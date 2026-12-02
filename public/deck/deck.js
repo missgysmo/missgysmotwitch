@@ -47,7 +47,8 @@ const ACTIONS = {
 };
 const ALERT_LABELS = { follow: 'Follow', subscribe: 'Sub', cheer: 'Cheer (bits)', raid: 'Raid', donation: 'Don' };
 const EMOJIS = ['🎬', '☕', '🙋', '👋', '🎙️', '🔇', '🎵', '📷', '🔴', '⏺️', '🎉', '💜', '⭐', '🚀', '📣', '💬', '🔗', '⏱️', '🍪', '🎮', '🌙', '❄️', '🔥', '✨'];
-const COLORS = ['#2a2a3a', '#9147ff', '#5b3fd1', '#2f6fde', '#1aa1a1', '#1f9d55', '#c9a227', '#e07b24', '#d64545', '#d63f8c', '#6b4f3a', '#44475a'];
+// Palette néon (les anciennes couleurs restent valables : elles sont ravivées à l'affichage)
+const COLORS = ['#b14cff', '#ff2bd6', '#00e5ff', '#4d7cff', '#39ff88', '#c6ff00', '#ffe600', '#ff8a00', '#ff3d71', '#ff5ea8', '#7a5cff', '#e0e0ff'];
 const CAT_ICONS = { obs: '🎬', bot: '🤖', chat: '💬', pc: '🖥️' };
 
 let deck = null; // { columns, obs, pages }
@@ -165,6 +166,12 @@ function badgeFor(b, active) {
   return '';
 }
 
+// Police majuscule large : au-delà de 8 lettres d'affilée, on réduit le texte du bouton pour que le mot tienne.
+function labelScale(label) {
+  const longest = Math.max(0, ...String(label || '').split(/\s+/).map((w) => w.length));
+  return longest > 8 ? ` style="--label-scale:${Math.max(0.55, 8 / longest).toFixed(2)}"` : '';
+}
+
 function tileHtml(b) {
   const has = Object.hasOwn(activeState, b.id);
   const active = activeState[b.id];
@@ -174,7 +181,7 @@ function tileHtml(b) {
     ${badgeFor(b, active)}
     ${editing ? '<span class="tile-del" data-del title="Retirer ce bouton">✕</span>' : ''}
     <span class="tile-icon">${esc(b.icon || ACTIONS[b.action.type]?.icon || '')}</span>
-    <span class="tile-label">${esc(b.label)}</span>
+    <span class="tile-label"${labelScale(b.label)}>${esc(b.label)}</span>
   </button>`;
 }
 
