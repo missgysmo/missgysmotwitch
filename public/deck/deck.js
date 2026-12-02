@@ -135,14 +135,21 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch { /* 
 const currentPage = () => deck.pages.find((p) => p.id === pageId) || deck.pages[0];
 
 async function saveDeck() {
-  const data = await api('PUT', '/api/admin/deck', { pages: deck.pages, columns: deck.columns });
+  const data = await api('PUT', '/api/admin/deck', { pages: deck.pages, columns: deck.columns, tileSize: deck.tileSize || 0 });
   deck = data.deck;
 }
 
 // ---------- Affichage ----------
 
+// Disposition : taille fixe des touches (le nombre par ligne s'adapte à l'écran) ou N touches par ligne.
+function applyLayout(columns, tileSize) {
+  document.documentElement.style.setProperty('--columns', columns);
+  document.documentElement.style.setProperty('--tile-size', `${tileSize || 120}px`);
+  $('grid').classList.toggle('fixed-size', !!tileSize);
+}
+
 function render() {
-  document.documentElement.style.setProperty('--columns', deck.columns);
+  applyLayout(deck.columns, deck.tileSize);
   renderPages();
   renderGrid();
   $('edit-bar').hidden = !editing;
@@ -630,6 +637,10 @@ for (const [id, delta] of [['ed-left', -1], ['ed-right', 1]]) {
 $('settings-open').addEventListener('click', () => {
   $('set-columns').value = deck.columns;
   $('set-columns-out').textContent = deck.columns;
+  $('set-size-auto').checked = !deck.tileSize;
+  $('set-tilesize').value = deck.tileSize || 120;
+  $('set-tilesize-out').textContent = `${deck.tileSize || 120} px`;
+  updateSizeRows();
   $('set-urls').innerHTML = lanUrls.length
     ? lanUrls.map((u) => `<li>${esc(u)}</li>`).join('')
     : '<li>Aucune adresse réseau trouvée (PC hors Wi-Fi ?)</li>';
@@ -655,12 +666,23 @@ for (const id of ['set-obs-password', 'set-obs-host', 'set-obs-port']) {
 for (const id of ['set-remote-url', 'set-remote-password']) {
   $(id).addEventListener('input', () => { $('set-remote-enabled').checked = true; });
 }
+function chosenTileSize() { return $('set-size-auto').checked ? 0 : Number($('set-tilesize').value); }
+function updateSizeRows() {
+  $('set-columns-row').hidden = !$('set-size-auto').checked;
+  $('set-tilesize-row').hidden = $('set-size-auto').checked;
+}
+// Aperçu en direct derrière la fenêtre des réglages
+$('set-size-auto').addEventListener('change', () => { updateSizeRows(); applyLayout(Number($('set-columns').value), chosenTileSize()); });
+$('set-tilesize').addEventListener('input', () => {
+  $('set-tilesize-out').textContent = `${$('set-tilesize').value} px`;
+  applyLayout(Number($('set-columns').value), chosenTileSize());
+});
 $('set-columns').addEventListener('input', () => {
   $('set-columns-out').textContent = $('set-columns').value;
-  document.documentElement.style.setProperty('--columns', $('set-columns').value);
+  applyLayout(Number($('set-columns').value), chosenTileSize());
 });
 $('set-cancel').addEventListener('click', () => {
-  document.documentElement.style.setProperty('--columns', deck.columns);
+  applyLayout(deck.columns, deck.tileSize);
   $('settings').close();
 });
 $('set-open-window').addEventListener('click', () => {
@@ -676,6 +698,7 @@ $('settings-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
     deck.columns = Number($('set-columns').value);
+    deck.tileSize = chosenTileSize();
     await saveDeck();
     const data = await api('PUT', '/api/admin/deck/obs', {
       enabled: $('set-obs-enabled').checked,

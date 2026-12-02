@@ -187,6 +187,13 @@ textarea { resize: vertical; min-height: 4.5em; }
   padding-bottom: max(18px, env(safe-area-inset-bottom));
   align-content: start;
 }
+/* Taille fixe : touches de --tile-size, autant par ligne que l'écran le permet, centrées */
+.grid.fixed-size {
+  grid-template-columns: repeat(auto-fill, var(--tile-size));
+  justify-content: center;
+}
+.grid.fixed-size .tile { font-size: max(8px, calc(var(--tile-size) * 0.125)); }
+
 .tile {
   /* Couleur néon du bouton : sa couleur choisie, ravivée (les couleurs sombres deviennent lumineuses). */
   --neon: color-mix(in srgb, var(--tile, #b14cff) 65%, #ffffff 35%);

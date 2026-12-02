@@ -112,7 +112,10 @@
       <h2>Réglages du deck</h2>
 
       <h3>Affichage</h3>
-      <label>Boutons par ligne <input type="range" id="set-columns" min="2" max="8" step="1" /> <output id="set-columns-out"></output></label>
+      <label class="check"><input type="checkbox" id="set-size-auto" /> Taille automatique (les touches remplissent la largeur)</label>
+      <label id="set-columns-row">Touches par ligne <input type="range" id="set-columns" min="2" max="8" step="1" /> <output id="set-columns-out"></output></label>
+      <label id="set-tilesize-row">Taille des touches <input type="range" id="set-tilesize" min="56" max="240" step="4" /> <output id="set-tilesize-out"></output></label>
+      <p class="hint">En taille fixe, le nombre de touches par ligne s'adapte tout seul à l'écran (téléphone ou fenêtre du PC).</p>
 
       <h3>📱 Sur ton téléphone</h3>
       <p class="hint">Connecte ton téléphone au même Wi-Fi que ce PC et ouvre :</p>

@@ -41,12 +41,19 @@ const ACTION_FIELDS = {
 
 const DEFAULT_DECK = {
   columns: 4,
+  // Taille fixe des touches en px (0 = automatique : la largeur est partagée selon « columns »)
+  tileSize: 0,
   // Activé par défaut (adresse/port standard d'OBS) : il ne reste que le mot de passe à donner.
   obs: { enabled: true, host: '127.0.0.1', port: 4455, password: '' },
   // Bot en ligne (celui qu'affiche OBS) : les boutons « Bot » y sont exécutés quand c'est activé.
   remote: { enabled: false, url: '', password: '' },
   pages: [{ id: 'main', name: 'Principal', buttons: [] }],
 };
+
+function sanitizeTileSize(v) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.min(240, Math.max(56, n)) : 0;
+}
 
 function sanitizeAction(input) {
   const type = Object.hasOwn(ACTION_FIELDS, input?.type) ? input.type : 'chat.message';
@@ -97,6 +104,7 @@ function createDeckRouter({
     const saved = store.getDeck() || {};
     return {
       columns: Math.min(8, Math.max(2, Number(saved.columns) || DEFAULT_DECK.columns)),
+      tileSize: sanitizeTileSize(saved.tileSize),
       obs: { ...DEFAULT_DECK.obs, ...(saved.obs || {}) },
       remote: { ...DEFAULT_DECK.remote, ...(saved.remote || {}) },
       pages: Array.isArray(saved.pages) && saved.pages.length ? saved.pages : structuredClone(DEFAULT_DECK.pages),
@@ -226,6 +234,7 @@ function createDeckRouter({
       return res.status(400).json({ error: err.message });
     }
     if (req.body?.columns !== undefined) deck.columns = Math.min(8, Math.max(2, Number(req.body.columns) || 4));
+    if (req.body?.tileSize !== undefined) deck.tileSize = sanitizeTileSize(req.body.tileSize);
     store.setDeck(deck);
     res.json({ deck: publicDeck(deck) });
   });
