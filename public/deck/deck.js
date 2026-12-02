@@ -552,6 +552,11 @@ $('settings-open').addEventListener('click', () => {
   $('set-window-row').hidden = !!window.opener || window.innerWidth < 700;
   $('settings').showModal();
 });
+// Taper un mot de passe ou une adresse = vouloir se connecter : on coche la case pour elle
+// (oublier de la cocher faisait croire qu'OBS refusait la connexion).
+for (const id of ['set-obs-password', 'set-obs-host', 'set-obs-port']) {
+  $(id).addEventListener('input', () => { $('set-obs-enabled').checked = true; });
+}
 $('set-columns').addEventListener('input', () => {
   $('set-columns-out').textContent = $('set-columns').value;
   document.documentElement.style.setProperty('--columns', $('set-columns').value);

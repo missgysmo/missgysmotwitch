@@ -69,7 +69,7 @@ async function creerFenetre() {
         overrideBrowserWindowOptions: {
           width: 520, height: 760, minWidth: 300, minHeight: 300,
           alwaysOnTop: true, autoHideMenuBar: true, title: 'Stream Deck',
-          icon: path.join(__dirname, 'app_icon.ico'),
+          icon: path.join(__dirname, 'public', 'deck', 'deck.ico'),
         },
       };
     }

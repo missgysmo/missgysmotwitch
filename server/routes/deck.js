@@ -37,7 +37,8 @@ const ACTION_FIELDS = {
 
 const DEFAULT_DECK = {
   columns: 4,
-  obs: { enabled: false, host: '127.0.0.1', port: 4455, password: '' },
+  // Activé par défaut (adresse/port standard d'OBS) : il ne reste que le mot de passe à donner.
+  obs: { enabled: true, host: '127.0.0.1', port: 4455, password: '' },
   pages: [{ id: 'main', name: 'Principal', buttons: [] }],
 };
 
