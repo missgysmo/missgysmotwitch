@@ -1071,7 +1071,11 @@ document.querySelector('.nav-tab-btn[data-tab="streamdeck"]')?.addEventListener(
   const listEl = document.getElementById('deck-lan-urls');
   try {
     const res = await fetch('/api/admin/deck');
-    const { lanUrls } = await res.json();
+    const { lanUrls, online } = await res.json();
+    if (online) {
+      document.getElementById('deck-lan-hint').textContent = "Version en ligne : ouvre cette adresse depuis n'importe où (Wi-Fi ou 4G), puis « Ajouter à l'écran d'accueil ». Le mot de passe est celui de ce dashboard en ligne.";
+      document.getElementById('deck-lan-tip').textContent = "Ici, les boutons OBS et raccourcis PC ne marchent pas (la version en ligne ne peut pas atteindre ton PC). Pour tout piloter, utilise le deck du bot de ton PC, avec l'option « 🌐 Bot en ligne » dans ses réglages.";
+    }
     listEl.innerHTML = lanUrls.length
       ? lanUrls.map((u) => `<li><code>${escapeHtmlPanel(u)}</code></li>`).join('')
       : '<li>Aucune adresse réseau trouvée : ce PC est-il connecté au Wi-Fi / à la box ?</li>';

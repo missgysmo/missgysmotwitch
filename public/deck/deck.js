@@ -122,6 +122,10 @@ async function init() {
   $('app').hidden = false;
   deck = data.deck;
   lanUrls = data.lanUrls;
+  if (data.online) {
+    $('set-urls-hint').textContent = "Version en ligne : ouvre cette adresse depuis n'importe où (Wi-Fi ou 4G), puis « Ajouter à l'écran d'accueil ». Le mot de passe est celui de ce dashboard en ligne.";
+    $('set-urls-tip').textContent = "Ici, les boutons OBS et raccourcis PC ne marchent pas (la version en ligne ne peut pas atteindre ton PC). Pour tout piloter, utilise le deck du bot de ton PC, avec l'option « 🌐 Bot en ligne » dans ses réglages.";
+  }
   pcActions = data.pcActions;
   const saved = localStorageGet('deck-page');
   pageId = deck.pages.some((p) => p.id === saved) ? saved : deck.pages[0].id;

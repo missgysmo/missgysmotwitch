@@ -84,7 +84,17 @@ function sanitizePages(input) {
 }
 
 // Adresses à ouvrir depuis le téléphone (même Wi-Fi) : IPv4 locales du PC.
+// Version en ligne (Railway…) : l'adresse publique du deck — les IP du conteneur ne servent à rien.
+function publicDeckUrl() {
+  const base = process.env.PUBLIC_URL
+    ? process.env.PUBLIC_URL.replace(/\/+$/, '')
+    : (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : '');
+  return base ? `${base}/deck/` : '';
+}
+
 function lanUrls(port) {
+  const pub = publicDeckUrl();
+  if (pub) return [pub];
   const urls = [];
   for (const list of Object.values(os.networkInterfaces())) {
     for (const a of list || []) {
@@ -222,7 +232,7 @@ function createDeckRouter({
   }
 
   router.get('/api/admin/deck', requireAdmin, (req, res) => {
-    res.json({ deck: publicDeck(getDeck()), lanUrls: lanUrls(port), pcActions: pc.isWindows });
+    res.json({ deck: publicDeck(getDeck()), lanUrls: lanUrls(port), online: !!publicDeckUrl(), pcActions: pc.isWindows });
   });
 
   // Enregistre les pages/boutons/colonnes (le deck entier, envoyé par l'éditeur du deck).

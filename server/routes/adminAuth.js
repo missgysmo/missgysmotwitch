@@ -12,7 +12,9 @@ function createAdminAuthRouter({ isAdmin, safePasswordEquals, ADMIN_TOKEN, ADMIN
 
   router.post('/api/admin/login', loginRateLimit, (req, res) => {
     if (!safePasswordEquals(req.body?.password)) return res.status(401).json({ error: 'mot de passe incorrect' });
-    res.cookie(ADMIN_COOKIE, ADMIN_TOKEN, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 30 * 24 * 60 * 60 * 1000 });
+    // En ligne (Railway, toujours en HTTPS) : cookie « secure » forcé, jamais envoyé en clair.
+    const online = !!(process.env.RAILWAY_PUBLIC_DOMAIN || /^https:/i.test(process.env.PUBLIC_URL || ''));
+    res.cookie(ADMIN_COOKIE, ADMIN_TOKEN, { httpOnly: true, sameSite: 'lax', secure: req.secure || online, maxAge: 30 * 24 * 60 * 60 * 1000 });
     res.json({ ok: true });
   });
 

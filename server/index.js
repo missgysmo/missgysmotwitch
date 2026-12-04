@@ -74,7 +74,7 @@ if (!CLIENT_ID || !CLIENT_SECRET) {
 const ADMIN_TOKEN = auth.deriveAdminToken(SETTINGS_PASSWORD);
 const requireAdmin = auth.makeRequireAdmin(ADMIN_TOKEN);
 const safePasswordEquals = auth.makeSafePasswordEquals(SETTINGS_PASSWORD);
-const loginRateLimit = auth.createRateLimiter({ windowMs: 10 * 60 * 1000, max: 8, message: 'Trop de tentatives de connexion, réessaie dans quelques minutes.' });
+const loginRateLimit = auth.createRateLimiter({ windowMs: 10 * 60 * 1000, max: 8, globalMax: 40, message: 'Trop de tentatives de connexion, réessaie dans quelques minutes.' });
 const publicApiRateLimit = auth.createRateLimiter({ windowMs: 60 * 1000, max: 30, message: 'Trop de requêtes, ralentis un peu.' });
 
 // --- Services partagés (état + logique métier, indépendants des routes qui les utilisent) ---

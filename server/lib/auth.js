@@ -38,7 +38,9 @@ function makeSafePasswordEquals(settingsPassword) {
 
 // Railway insère plusieurs hops de proxy internes devant l'app (leur adresse change à chaque
 // requête), donc req.ip d'Express (même avec trust proxy) ne reflète pas le vrai client — on lit
-// directement le premier maillon de X-Forwarded-For, qui est toujours le client d'origine.
+// le premier maillon de X-Forwarded-For. ATTENTION : ce maillon peut être fourni par le client
+// lui-même (en-tête falsifiable) ; c'est pourquoi les limiteurs sensibles ont aussi un plafond
+// global (globalMax), qui ne dépend pas de l'IP annoncée.
 function getClientIp(req) {
   const xff = req.headers['x-forwarded-for'];
   if (xff) return xff.split(',')[0].trim();
@@ -47,8 +49,11 @@ function getClientIp(req) {
 
 // Petit limiteur de débit en mémoire (par IP), sans dépendance externe.
 // Nettoie lui-même ses entrées périodiquement pour ne pas fuir de mémoire.
-function createRateLimiter({ windowMs, max, message }) {
+// globalMax (facultatif) : plafond toutes IP confondues sur la même fenêtre — empêche de contourner
+// la limite par IP en changeant l'IP annoncée à chaque requête (ex. force brute du mot de passe).
+function createRateLimiter({ windowMs, max, message, globalMax = 0 }) {
   const hits = new Map(); // ip -> [timestamps]
+  let globalHits = []; // timestamps, toutes IP
   setInterval(() => {
     const now = Date.now();
     for (const [ip, arr] of hits) {
@@ -56,17 +61,20 @@ function createRateLimiter({ windowMs, max, message }) {
       if (kept.length) hits.set(ip, kept);
       else hits.delete(ip);
     }
+    globalHits = globalHits.filter((t) => now - t < windowMs);
   }, windowMs).unref();
 
   return (req, res, next) => {
     const now = Date.now();
     const ip = getClientIp(req);
     const arr = (hits.get(ip) || []).filter((t) => now - t < windowMs);
-    if (arr.length >= max) {
+    if (globalMax) globalHits = globalHits.filter((t) => now - t < windowMs);
+    if (arr.length >= max || (globalMax && globalHits.length >= globalMax)) {
       return res.status(429).json({ error: message || 'Trop de tentatives, réessaie plus tard.' });
     }
     arr.push(now);
     hits.set(ip, arr);
+    if (globalMax) globalHits.push(now);
     next();
   };
 }
