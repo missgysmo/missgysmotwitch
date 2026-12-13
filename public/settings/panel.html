@@ -1305,6 +1305,10 @@
           <label>Taille <input type="range" id="last-follow-size" min="8" max="40" step="1" /><output id="last-follow-size-out"></output></label>
           <label>Position horizontale <input type="range" id="last-follow-posx" min="0" max="100" step="1" /><output id="last-follow-posx-out"></output></label>
           <label>Position verticale <input type="range" id="last-follow-posy" min="0" max="100" step="1" /><output id="last-follow-posy-out"></output></label>
+          <label>Rotation <input type="range" id="last-follow-rotation" min="-180" max="180" step="1" /><output id="last-follow-rotation-out"></output></label>
+          <label>Bascule avant / arrière (3D) <input type="range" id="last-follow-tilt" min="-80" max="80" step="1" /><output id="last-follow-tilt-out"></output></label>
+          <label>Pivot gauche / droite (3D) <input type="range" id="last-follow-turn" min="-80" max="80" step="1" /><output id="last-follow-turn-out"></output></label>
+          <button type="button" class="reset-lastevent-orient" data-type="follow">↺ Remettre droit</button>
           <button type="button" class="test-lastevent-btn" data-type="follow">Tester (affiche juste la donnée, sans alerte)</button>
           <button type="button" class="clear-lastevent-btn" data-type="follow">Effacer</button>
           <div class="manual-lastevent-row">
@@ -1322,6 +1326,10 @@
           <label>Taille <input type="range" id="last-subscribe-size" min="8" max="40" step="1" /><output id="last-subscribe-size-out"></output></label>
           <label>Position horizontale <input type="range" id="last-subscribe-posx" min="0" max="100" step="1" /><output id="last-subscribe-posx-out"></output></label>
           <label>Position verticale <input type="range" id="last-subscribe-posy" min="0" max="100" step="1" /><output id="last-subscribe-posy-out"></output></label>
+          <label>Rotation <input type="range" id="last-subscribe-rotation" min="-180" max="180" step="1" /><output id="last-subscribe-rotation-out"></output></label>
+          <label>Bascule avant / arrière (3D) <input type="range" id="last-subscribe-tilt" min="-80" max="80" step="1" /><output id="last-subscribe-tilt-out"></output></label>
+          <label>Pivot gauche / droite (3D) <input type="range" id="last-subscribe-turn" min="-80" max="80" step="1" /><output id="last-subscribe-turn-out"></output></label>
+          <button type="button" class="reset-lastevent-orient" data-type="subscribe">↺ Remettre droit</button>
           <button type="button" class="test-lastevent-btn" data-type="subscribe">Tester (affiche juste la donnée, sans alerte)</button>
           <button type="button" class="clear-lastevent-btn" data-type="subscribe">Effacer</button>
           <div class="manual-lastevent-row">
@@ -1339,6 +1347,10 @@
           <label>Taille <input type="range" id="last-cheer-size" min="8" max="40" step="1" /><output id="last-cheer-size-out"></output></label>
           <label>Position horizontale <input type="range" id="last-cheer-posx" min="0" max="100" step="1" /><output id="last-cheer-posx-out"></output></label>
           <label>Position verticale <input type="range" id="last-cheer-posy" min="0" max="100" step="1" /><output id="last-cheer-posy-out"></output></label>
+          <label>Rotation <input type="range" id="last-cheer-rotation" min="-180" max="180" step="1" /><output id="last-cheer-rotation-out"></output></label>
+          <label>Bascule avant / arrière (3D) <input type="range" id="last-cheer-tilt" min="-80" max="80" step="1" /><output id="last-cheer-tilt-out"></output></label>
+          <label>Pivot gauche / droite (3D) <input type="range" id="last-cheer-turn" min="-80" max="80" step="1" /><output id="last-cheer-turn-out"></output></label>
+          <button type="button" class="reset-lastevent-orient" data-type="cheer">↺ Remettre droit</button>
           <button type="button" class="test-lastevent-btn" data-type="cheer">Tester (affiche juste la donnée, sans alerte)</button>
           <button type="button" class="clear-lastevent-btn" data-type="cheer">Effacer</button>
           <div class="manual-lastevent-row">
@@ -1356,6 +1368,10 @@
           <label>Taille <input type="range" id="last-raid-size" min="8" max="40" step="1" /><output id="last-raid-size-out"></output></label>
           <label>Position horizontale <input type="range" id="last-raid-posx" min="0" max="100" step="1" /><output id="last-raid-posx-out"></output></label>
           <label>Position verticale <input type="range" id="last-raid-posy" min="0" max="100" step="1" /><output id="last-raid-posy-out"></output></label>
+          <label>Rotation <input type="range" id="last-raid-rotation" min="-180" max="180" step="1" /><output id="last-raid-rotation-out"></output></label>
+          <label>Bascule avant / arrière (3D) <input type="range" id="last-raid-tilt" min="-80" max="80" step="1" /><output id="last-raid-tilt-out"></output></label>
+          <label>Pivot gauche / droite (3D) <input type="range" id="last-raid-turn" min="-80" max="80" step="1" /><output id="last-raid-turn-out"></output></label>
+          <button type="button" class="reset-lastevent-orient" data-type="raid">↺ Remettre droit</button>
           <button type="button" class="test-lastevent-btn" data-type="raid">Tester (affiche juste la donnée, sans alerte)</button>
           <button type="button" class="clear-lastevent-btn" data-type="raid">Effacer</button>
           <div class="manual-lastevent-row">
@@ -1373,6 +1389,10 @@
           <label>Taille <input type="range" id="last-donation-size" min="8" max="40" step="1" /><output id="last-donation-size-out"></output></label>
           <label>Position horizontale <input type="range" id="last-donation-posx" min="0" max="100" step="1" /><output id="last-donation-posx-out"></output></label>
           <label>Position verticale <input type="range" id="last-donation-posy" min="0" max="100" step="1" /><output id="last-donation-posy-out"></output></label>
+          <label>Rotation <input type="range" id="last-donation-rotation" min="-180" max="180" step="1" /><output id="last-donation-rotation-out"></output></label>
+          <label>Bascule avant / arrière (3D) <input type="range" id="last-donation-tilt" min="-80" max="80" step="1" /><output id="last-donation-tilt-out"></output></label>
+          <label>Pivot gauche / droite (3D) <input type="range" id="last-donation-turn" min="-80" max="80" step="1" /><output id="last-donation-turn-out"></output></label>
+          <button type="button" class="reset-lastevent-orient" data-type="donation">↺ Remettre droit</button>
           <button type="button" class="test-lastevent-btn" data-type="donation">Tester (affiche juste la donnée, sans alerte)</button>
           <button type="button" class="clear-lastevent-btn" data-type="donation">Effacer</button>
           <div class="manual-lastevent-row">

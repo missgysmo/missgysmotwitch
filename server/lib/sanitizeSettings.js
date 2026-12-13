@@ -65,6 +65,11 @@ function sanitizeLastEventConfig(input, fallback) {
       x: clamp(input?.position?.x, 0, 100, fallback.position.x),
       y: clamp(input?.position?.y, 0, 100, fallback.position.y),
     },
+    // Orientation pour coller le texte dans un emplacement du décor (écran de jeu en biais…) :
+    // rotation à plat, bascule avant/arrière (3D), pivot gauche/droite (3D), en degrés.
+    rotation: clamp(input?.rotation, -180, 180, fallback.rotation ?? 0),
+    tilt: clamp(input?.tilt, -80, 80, fallback.tilt ?? 0),
+    turn: clamp(input?.turn, -80, 80, fallback.turn ?? 0),
   };
 }
 

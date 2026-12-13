@@ -279,11 +279,11 @@ const DEFAULT_SETTINGS = {
   // quelques secondes) : reste à l'écran et se met à jour au prochain événement du même type.
   // Remis à zéro à chaque redémarrage du serveur, comme le reste de l'activité de la session en cours.
   lastEvents: {
-    follow: { enabled: false, text: 'Dernier follow : {user}', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 2 } },
-    subscribe: { enabled: false, text: 'Dernier sub : {user}', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 7 } },
-    cheer: { enabled: false, text: 'Derniers bits : {user} ({bits})', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 12 } },
-    raid: { enabled: false, text: 'Dernier raid : {user} ({viewers} viewers)', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 17 } },
-    donation: { enabled: false, text: 'Dernier don : {user} ({amount}{currency})', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 22 } },
+    follow: { enabled: false, text: 'Dernier follow : {user}', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 2 }, rotation: 0, tilt: 0, turn: 0 },
+    subscribe: { enabled: false, text: 'Dernier sub : {user}', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 7 }, rotation: 0, tilt: 0, turn: 0 },
+    cheer: { enabled: false, text: 'Derniers bits : {user} ({bits})', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 12 }, rotation: 0, tilt: 0, turn: 0 },
+    raid: { enabled: false, text: 'Dernier raid : {user} ({viewers} viewers)', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 17 }, rotation: 0, tilt: 0, turn: 0 },
+    donation: { enabled: false, text: 'Dernier don : {user} ({amount}{currency})', color: '#ffffff', fontFamily: 'system-ui', fontSize: 18, position: { x: 2, y: 22 }, rotation: 0, tilt: 0, turn: 0 },
   },
 };
 

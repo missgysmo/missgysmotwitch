@@ -1428,6 +1428,10 @@ function applyLastEventsLayout() {
     el.style.color = cfg.color;
     el.style.fontFamily = cfg.fontFamily && cfg.fontFamily !== 'system-ui' ? `'${cfg.fontFamily}', system-ui` : '';
     el.style.fontSize = `${cfg.fontSize}px`;
+    // Pivote autour du début du texte (le pseudo s'allonge vers la droite) ; perspective pour la 3D.
+    el.style.transform = (cfg.rotation || cfg.tilt || cfg.turn)
+      ? `perspective(600px) rotateX(${cfg.tilt || 0}deg) rotateY(${cfg.turn || 0}deg) rotate(${cfg.rotation || 0}deg)`
+      : '';
   }
 }
 

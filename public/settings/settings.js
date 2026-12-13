@@ -1227,7 +1227,18 @@ for (const type of EVENT_TYPES) {
     posXOut: document.getElementById(`last-${type}-posx-out`),
     posY: document.getElementById(`last-${type}-posy`),
     posYOut: document.getElementById(`last-${type}-posy-out`),
+    rotation: document.getElementById(`last-${type}-rotation`),
+    rotationOut: document.getElementById(`last-${type}-rotation-out`),
+    tilt: document.getElementById(`last-${type}-tilt`),
+    tiltOut: document.getElementById(`last-${type}-tilt-out`),
+    turn: document.getElementById(`last-${type}-turn`),
+    turnOut: document.getElementById(`last-${type}-turn-out`),
   };
+  for (const k of ['rotation', 'tilt', 'turn']) {
+    lastEventFields[type][k].addEventListener('input', () => {
+      lastEventFields[type][`${k}Out`].textContent = `${lastEventFields[type][k].value}°`;
+    });
+  }
   lastEventFields[type].size.addEventListener('input', () => {
     lastEventFields[type].sizeOut.textContent = `${lastEventFields[type].size.value}px`;
   });
@@ -1481,6 +1492,10 @@ async function loadSettings() {
     lastEventFields[type].sizeOut.textContent = `${s.lastEvents[type].fontSize}px`;
     lastEventFields[type].posXOut.textContent = `${s.lastEvents[type].position.x}%`;
     lastEventFields[type].posYOut.textContent = `${s.lastEvents[type].position.y}%`;
+    for (const k of ['rotation', 'tilt', 'turn']) {
+      lastEventFields[type][k].value = s.lastEvents[type][k] ?? 0;
+      lastEventFields[type][`${k}Out`].textContent = `${s.lastEvents[type][k] ?? 0}°`;
+    }
   }
   Object.assign(spriteFlipSaved, s.spriteFlip);
   for (const id in spriteFlipFields) {
@@ -1713,6 +1728,9 @@ async function saveSettings() {
       fontFamily: lastEventFields[type].fontFamily.value,
       fontSize: Number(lastEventFields[type].size.value),
       position: { x: Number(lastEventFields[type].posX.value), y: Number(lastEventFields[type].posY.value) },
+      rotation: Number(lastEventFields[type].rotation.value),
+      tilt: Number(lastEventFields[type].tilt.value),
+      turn: Number(lastEventFields[type].turn.value),
     }])),
     // Fusion avec les valeurs déjà enregistrées : un avatar désactivé n'a plus de case dans la liste
     // de test, mais son réglage d'orientation doit survivre pour quand il sera réactivé.
@@ -3603,3 +3621,11 @@ setInterval(() => {
   if (panel && !panel.hidden && !document.hidden) loadAttendance();
 }, 30 * 1000);
 loadAttendance();
+
+// Derniers événements : « Remettre droit » remet rotation / bascule / pivot à 0 (enregistrer ensuite).
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.reset-lastevent-orient');
+  if (!btn) return;
+  const f = lastEventFields[btn.dataset.type];
+  for (const k of ['rotation', 'tilt', 'turn']) { f[k].value = 0; f[`${k}Out`].textContent = '0°'; }
+});
